@@ -31,6 +31,7 @@ const PRODUCTS = [
     name: "Dhaba Chai",
     category: "CTC Tea",
     price: 449,
+    inStock: false,
     sizes: [250, 500, 1000],
     images: [
       "Dhaba chai.png",
@@ -228,6 +229,10 @@ function updateCount() {
 function add(id, grams, quantity = 1) {
   const product = getProduct(id);
   if (!product) return;
+  if (product.inStock === false) {
+    showToast(product.name + " is currently out of stock");
+    return;
+  }
 
   const selectedGrams = product.sizes &&
     product.sizes.includes(Number(grams))
@@ -384,13 +389,15 @@ function card(product) {
       <div class="product-media">
         ${galleryHtml(product)}
 
-        <button
+        ${product.inStock === false
+          ? '<span class="stock-status" role="status">OUT OF STOCK</span>'
+          : `<button
           class="quick-add"
           type="button"
           data-quick-add="${product.id}"
           aria-label="Add ${escapeHtml(product.name)} to bag"
           title="Add to bag"
-        >+</button>
+        >+</button>`}
       </div>
 
       <div class="product-body">
@@ -526,13 +533,15 @@ function renderProductDetails() {
       </p>
 
       <div class="detail-purchase">
-        ${sizesHtml}
+        ${product.inStock === false
+          ? '<p class="stock-status" role="status">OUT OF STOCK</p>'
+          : sizesHtml}
 
-        <label for="detailQuantity" class="detail-label">
+        ${product.inStock === false ? "" : '<label for="detailQuantity" class="detail-label">' }
           Quantity
         </label>
 
-        <input
+        ${product.inStock === false ? "" : `<input
           type="number"
           id="detailQuantity"
           class="detail-quantity"
@@ -547,7 +556,7 @@ function renderProductDetails() {
           data-detail-add="${product.id}"
         >
           Add to Bag
-        </button>
+        </button>`}
 
         <a class="btn btn-ghost detail-bag-link" href="cart.html">
           View Shopping Bag
@@ -621,7 +630,7 @@ function cartSummary() {
 
   getCart().forEach(item => {
     const product = getProduct(item.id);
-    if (!product) return;
+    if (!product || product.inStock === false) return;
 
     const grams = cartGrams(item, product);
     const qty = Math.max(1, Number(item.qty) || 1);
