@@ -6,7 +6,7 @@
 const WHATSAPP_NUMBER = "919942995694";
 const CART_KEY = "surajKiranCart";
 
-const PRODUCTS = [
+let PRODUCTS = [
   {
     id: "premium-chai",
     name: "Premium Chai",
@@ -115,6 +115,38 @@ const PRODUCTS = [
     ]
   }
 ];
+
+/* LOAD THE LIVE CATALOGUE FROM SUPABASE; KEEP THE BUILT-IN CATALOGUE AS A SAFE FALLBACK. */
+async function loadProductsFromSupabase() {
+  const cfg = window.SURAJ_SUPABASE_CONFIG;
+  if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) return;
+  try {
+    const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
+    const { data, error } = await db.from("products")
+      .select("id,name,price,description,image_url,is_active,category,unit,grams,sizes,images,short_description,highlights,in_stock")
+      .eq("is_active", true)
+      .order("name", { ascending: true });
+    if (error) throw error;
+    if (!Array.isArray(data) || !data.length) return;
+    PRODUCTS = data.map(row => ({
+      id: row.sku ? row.sku.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : row.id,
+      dbId: row.id,
+      name: row.name,
+      category: row.category || "",
+      price: Number(row.price),
+      sizes: Array.isArray(row.sizes) && row.sizes.length ? row.sizes.map(Number) : undefined,
+      unit: row.unit || undefined,
+      grams: row.grams ? Number(row.grams) : Number(row.weight_grams),
+      images: Array.isArray(row.images) ? row.images : (row.image_url ? [row.image_url] : []),
+      desc: row.short_description || row.description || "",
+      description: row.description || "",
+      highlights: Array.isArray(row.highlights) ? row.highlights : [],
+      inStock: row.in_stock !== false
+    }));
+  } catch (error) {
+    console.warn("Supabase catalogue unavailable; using the built-in catalogue.", error);
+  }
+}
 
 /* HELPERS */
 
@@ -1009,7 +1041,8 @@ function setupNavigation() {
 
 /* INITIALISE WEBSITE */
 
-function initialiseWebsite() {
+async function initialiseWebsite() {
+  await loadProductsFromSupabase();
   renderProducts();
   renderProductDetails();
   renderCart();
