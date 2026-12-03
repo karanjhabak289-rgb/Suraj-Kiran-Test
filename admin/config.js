@@ -1,5 +1,6 @@
-// Public browser configuration only. Keep service_role and secret keys server-side.
+// Add the Supabase Project URL and Publishable key here.
+// This file is public. NEVER put a service_role or secret key here.
 window.SURAJ_SUPABASE_CONFIG = {
-  url: "https://lnnpyrwehapizzwkaeyk.supabase.co",
-  publishableKey: "sb_publishable_rSgm0RphmSvvSNggPjQX0A_qmDZfjYM"
+  url: "YOUR_SUPABASE_PROJECT_URL",
+  publishableKey: "YOUR_SUPABASE_PUBLISHABLE_KEY"
 };
