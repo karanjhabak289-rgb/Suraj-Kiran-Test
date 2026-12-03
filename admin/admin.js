@@ -17,11 +17,34 @@
   }
 
   const client = window.supabase.createClient(config.url, config.publishableKey);
-  function showSession(session) {
-    const signedIn = Boolean(session?.user);
-    loginPanel.hidden = signedIn;
-    dashboardPanel.hidden = !signedIn;
-    if (signedIn) signedInAs.textContent = "Signed in as " + session.user.email;
+
+  function showSignedOut(message = "") {
+    loginPanel.hidden = false;
+    dashboardPanel.hidden = true;
+    loginMessage.textContent = message;
+  }
+
+  async function verifyAdmin(session) {
+    if (!session?.user) {
+      showSignedOut();
+      return false;
+    }
+    loginButton.disabled = true;
+    loginMessage.textContent = "Verifying administrator access…";
+    const { data, error } = await client.rpc("is_admin");
+    if (error || data !== true) {
+      await client.auth.signOut();
+      showSignedOut("This account is not authorised for the Suraj Kiran admin panel.");
+      if (error) console.error("Admin verification error:", error.message);
+      loginButton.disabled = false;
+      return false;
+    }
+    loginPanel.hidden = true;
+    dashboardPanel.hidden = false;
+    signedInAs.textContent = "Signed in as " + session.user.email;
+    loginButton.disabled = false;
+    loginMessage.textContent = "";
+    return true;
   }
 
   loginForm.addEventListener("submit", async (event) => {
@@ -33,10 +56,12 @@
     const password = document.getElementById("password").value;
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) {
-      loginMessage.textContent = "Sign-in failed. Check your details and try again.";
+      showSignedOut("Sign-in failed. Check your details and try again.");
       console.error("Admin sign-in error:", error.message);
-    } else showSession(data.session);
-    loginButton.disabled = false;
+      loginButton.disabled = false;
+    } else {
+      await verifyAdmin(data.session);
+    }
     loginButton.textContent = "Sign in securely";
   });
 
@@ -44,12 +69,21 @@
     signOutButton.disabled = true;
     const { error } = await client.auth.signOut();
     if (error) console.error("Sign-out error:", error.message);
-    showSession(null);
+    showSignedOut();
     signOutButton.disabled = false;
   });
+
   client.auth.getSession().then(({ data, error }) => {
-    if (error) console.error("Session check error:", error.message);
-    showSession(data?.session ?? null);
+    if (error) {
+      console.error("Session check error:", error.message);
+      showSignedOut("Could not verify your session. Please sign in again.");
+      return;
+    }
+    if (data?.session) void verifyAdmin(data.session);
+    else showSignedOut();
   });
-  client.auth.onAuthStateChange((_event, session) => showSession(session));
+
+  client.auth.onAuthStateChange((_event, session) => {
+    if (!session) showSignedOut();
+  });
 })();
