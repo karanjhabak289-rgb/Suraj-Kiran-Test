@@ -123,13 +123,13 @@ async function loadProductsFromSupabase() {
   try {
     const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
     const { data, error } = await db.from("products")
-      .select("id,name,price,description,image_url,is_active,category,unit,grams,sizes,images,short_description,highlights,in_stock")
+      .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,short_description,highlights,in_stock")
       .eq("is_active", true)
       .order("name", { ascending: true });
     if (error) throw error;
     if (!Array.isArray(data) || !data.length) return;
     PRODUCTS = data.map(row => ({
-      id: row.sku ? row.sku.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : row.id,
+      id: row.slug || row.id,
       dbId: row.id,
       name: row.name,
       category: row.category || "",
