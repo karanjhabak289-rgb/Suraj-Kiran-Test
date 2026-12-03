@@ -123,7 +123,7 @@ async function loadProductsFromSupabase() {
   try {
     const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
     const { data, error } = await db.from("products")
-      .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,short_description,highlights,in_stock")
+      .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock")
       .eq("is_active", true)
       .order("name", { ascending: true });
     if (error) throw error;
@@ -138,6 +138,7 @@ async function loadProductsFromSupabase() {
       unit: row.unit || undefined,
       grams: row.grams ? Number(row.grams) : Number(row.weight_grams),
       images: Array.isArray(row.images) ? row.images : (row.image_url ? [row.image_url] : []),
+      sizeImages: row.size_images && typeof row.size_images === "object" ? row.size_images : {},
       desc: row.short_description || row.description || "",
       description: row.description || "",
       highlights: Array.isArray(row.highlights) ? row.highlights : [],
@@ -172,6 +173,10 @@ function getProduct(id) {
 }
 
 function imagesOf(product, grams) {
+  const sizeSpecific = product.sizeImages?.[String(Number(grams))];
+  if (Array.isArray(sizeSpecific) && sizeSpecific.length) return sizeSpecific;
+  if (typeof sizeSpecific === "string" && sizeSpecific) return [sizeSpecific];
+
   if (product.id === "premium-chai") {
     const back = "premium_chai_back.png";
 
