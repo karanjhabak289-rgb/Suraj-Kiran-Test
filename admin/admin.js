@@ -29,6 +29,7 @@
   }
   function resetProductForm() {
     el("productForm").reset();
+    el("productPhotoFiles").value = "";
     el("productId").value = "";
     el("productActive").checked = true;
     el("productInStock").checked = true;
@@ -138,6 +139,7 @@
     el("productUnit").value=p.unit||""; el("productGrams").value=p.grams||"";
     el("productSizes").value=Array.isArray(p.sizes)?p.sizes.join(","):"";
     el("productImages").value=Array.isArray(p.images)?p.images.join("\n"):(p.image_url||"");
+    el("productPhotoFiles").value="";
     el("productShort").value=p.short_description||"";
     el("productDescription").value=p.description||"";
     el("productHighlights").value=Array.isArray(p.highlights)?p.highlights.join("\n"):"";
@@ -150,7 +152,8 @@
     event.preventDefault();
     const id=el("productId").value;
     const sizes=el("productSizes").value.split(",").map(v=>v.trim()).filter(Boolean).map(Number);
-    const images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
+    let images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
+    const photoFiles=Array.from(el("productPhotoFiles").files || []);
     const highlights=el("productHighlights").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const weight=Number(el("productWeight").value), price=Number(el("productPrice").value), stock=Number(el("productStock").value);
     const slug=el("productSlug").value.trim().toLowerCase();
@@ -167,7 +170,29 @@
     if(!payload.name||!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||!Number.isInteger(weight)||weight<1||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0||sizes.some(n=>!Number.isInteger(n)||n<1)){
       productMessage("Check name, URL ID, weight, price, stock and pack sizes."); return;
     }
-    const button=el("saveProductButton"); button.disabled=true; productMessage("Saving…");
+    const button=el("saveProductButton"); button.disabled=true;
+    if(photoFiles.length){
+      productMessage("Uploading product photos…");
+      try {
+        for(const file of photoFiles){
+          if(!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5*1024*1024){
+            throw new Error("Use JPG, PNG or WEBP photos up to 5 MB each.");
+          }
+          const safeName=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,"-");
+          const path=slug+"/"+crypto.randomUUID()+"-"+safeName;
+          const {error:uploadError}=await db.storage.from("product-images").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+          if(uploadError) throw uploadError;
+          const {data:publicData}=db.storage.from("product-images").getPublicUrl(path);
+          images.push(publicData.publicUrl);
+        }
+      } catch(uploadError) {
+        button.disabled=false;
+        productMessage("Photo upload failed: "+uploadError.message);
+        return;
+      }
+    }
+    payload.images=images; payload.image_url=images[0]||null;
+    productMessage("Saving product…");
     const result=id
       ? await db.from("products").update(payload).eq("id",id)
       : await db.from("products").insert(payload);
