@@ -30,6 +30,7 @@
   function resetProductForm() {
     el("productForm").reset();
     el("productPhotoFiles").value = "";
+    ["250","500","1000"].forEach(g => { const input=el("productPhoto"+g); if(input) input.value=""; });
     el("productId").value = "";
     el("productActive").checked = true;
     el("productInStock").checked = true;
@@ -58,7 +59,7 @@
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Delivered"),
       db.from("orders").select("id,customer_name,phone,total_amount,order_status,payment_status,created_at").order("created_at",{ascending:false}).limit(10),
-      db.from("products").select("id,slug,name,sku,weight_grams,price,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,highlights,in_stock").order("name",{ascending:true})
+      db.from("products").select("id,slug,name,sku,weight_grams,price,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
     ]);
     el("totalOrders").textContent = all.count ?? "—";
     el("pendingOrders").textContent = pending.count ?? "—";
@@ -139,7 +140,9 @@
     el("productUnit").value=p.unit||""; el("productGrams").value=p.grams||"";
     el("productSizes").value=Array.isArray(p.sizes)?p.sizes.join(","):"";
     el("productImages").value=Array.isArray(p.images)?p.images.join("\n"):(p.image_url||"");
+    ["250","500","1000"].forEach(g => { const input=el("productPhoto"+g); if(input) input.value=""; });
     el("productPhotoFiles").value="";
+    ["250","500","1000"].forEach(g => { const input=el("productPhoto"+g); if(input) input.value=""; });
     el("productShort").value=p.short_description||"";
     el("productDescription").value=p.description||"";
     el("productHighlights").value=Array.isArray(p.highlights)?p.highlights.join("\n"):"";
@@ -154,6 +157,8 @@
     const sizes=el("productSizes").value.split(",").map(v=>v.trim()).filter(Boolean).map(Number);
     let images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const photoFiles=Array.from(el("productPhotoFiles").files || []);
+    const sizeImages={...(productsCache.find(p=>p.id===id)?.size_images || {})};
+    const sizePhotoFiles=["250","500","1000"].map(g=>({grams:g,file:el("productPhoto"+g)?.files?.[0]})).filter(x=>x.file);
     const highlights=el("productHighlights").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const weight=Number(el("productWeight").value), price=Number(el("productPrice").value), stock=Number(el("productStock").value);
     const slug=el("productSlug").value.trim().toLowerCase();
@@ -162,7 +167,7 @@
       category:el("productCategory").value.trim()||null,weight_grams:weight,price,
       stock_quantity:stock,unit:el("productUnit").value.trim()||null,
       grams:el("productGrams").value?Number(el("productGrams").value):null,
-      sizes,images,image_url:images[0]||null,
+      sizes,images,image_url:images[0]||null,size_images:sizeImages,
       short_description:el("productShort").value.trim()||null,
       description:el("productDescription").value.trim()||null,
       highlights,is_active:el("productActive").checked,in_stock:el("productInStock").checked
@@ -191,6 +196,16 @@
         return;
       }
     }
+    for (const item of sizePhotoFiles) {
+      const file=item.file;
+      if(!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size>5*1024*1024){button.disabled=false;productMessage("Use JPG, PNG or WEBP photos up to 5 MB each.");return;}
+      const safeName=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,"-");
+      const path=slug+"/size-"+item.grams+"/"+crypto.randomUUID()+"-"+safeName;
+      const {error:uploadError}=await db.storage.from("product-images").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+      if(uploadError){button.disabled=false;productMessage("Size photo upload failed: "+uploadError.message);return;}
+      sizeImages[item.grams]=[db.storage.from("product-images").getPublicUrl(path).data.publicUrl];
+    }
+    payload.size_images=sizeImages;
     payload.images=images; payload.image_url=images[0]||null;
     productMessage("Saving product…");
     const result=id
