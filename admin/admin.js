@@ -182,10 +182,10 @@
     el("processingOrders").textContent = processing.count ?? "—";
     el("deliveredOrders").textContent = delivered.count ?? "—";
     if (orders.error) {
-      el("ordersBody").innerHTML = '<tr><td colspan="6">Orders unavailable.</td></tr>';
+      el("ordersBody").innerHTML = '<tr><td colspan="7">Orders unavailable.</td></tr>';
       el("ordersError").hidden = false; el("ordersError").textContent = orders.error.message;
     } else if (!orders.data?.length) {
-      el("ordersBody").innerHTML = '<tr><td colspan="6">No orders found yet.</td></tr>';
+      el("ordersBody").innerHTML = '<tr><td colspan="7">No orders found yet.</td></tr>';
     } else {
       el("ordersBody").innerHTML = orders.data.map(o =>
         '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+money(o.total_amount)+'<br><small>COD fee: '+money(o.cod_charge||40)+'</small></td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><strong>'+esc(o.payment_method||"COD")+'</strong><br><small>'+esc(o.payment_status)+'</small></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td><td>'+(o.order_status==="Cancelled"?'<span class="pill off">Cancelled</span>':'<button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">Cancel order</button>')+'</td></tr>'
