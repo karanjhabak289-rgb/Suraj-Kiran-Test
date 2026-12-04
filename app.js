@@ -172,9 +172,19 @@ function getProduct(id) {
   return PRODUCTS.find(p => p.id === id);
 }
 
+function uniqueImages(values) {
+  const seen=new Set();
+  return (Array.isArray(values)?values:[]).filter(value=>{
+    const url=String(value||"").trim();
+    if(!url||seen.has(url))return false;
+    seen.add(url);
+    return true;
+  });
+}
+
 function imagesOf(product, grams) {
   const sizeSpecific = product.sizeImages?.[String(Number(grams))];
-  if (Array.isArray(sizeSpecific) && sizeSpecific.length) return sizeSpecific;
+  if (Array.isArray(sizeSpecific) && sizeSpecific.length) return uniqueImages(sizeSpecific);
   if (typeof sizeSpecific === "string" && sizeSpecific) return [sizeSpecific];
 
   if (product.id === "premium-chai") {
@@ -199,7 +209,7 @@ function imagesOf(product, grams) {
     return ["premium_chai_front.webp", back];
   }
 
-  return product.images || (product.image ? [product.image] : []);
+  return uniqueImages(product.images || (product.image ? [product.image] : []));
 }
 
 function defaultGrams(product) {
