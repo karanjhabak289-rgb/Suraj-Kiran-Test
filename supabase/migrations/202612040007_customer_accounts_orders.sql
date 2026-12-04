@@ -4,7 +4,9 @@
 ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS customer_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS customer_email text,
-  ADD COLUMN IF NOT EXISTS postal_code text;
+  ADD COLUMN IF NOT EXISTS postal_code text,
+  ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'COD',
+  ADD COLUMN IF NOT EXISTS cod_charge numeric(12,2) NOT NULL DEFAULT 40;
 
 CREATE TABLE IF NOT EXISTS public.customer_profiles (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -139,10 +141,10 @@ BEGIN
 
   INSERT INTO public.orders
     (customer_id, customer_email, customer_name, phone, full_address,
-     postal_code, total_amount, order_status, payment_status)
+     postal_code, total_amount, order_status, payment_status, payment_method, cod_charge)
   VALUES
     (v_user_id, lower(btrim(v_email)), btrim(p_customer_name), p_phone,
-     btrim(p_full_address), p_postal_code, 0, 'Pending', 'Pending')
+     btrim(p_full_address), p_postal_code, 0, 'Pending', 'Pending', 'COD', 40)
   RETURNING id INTO v_order_id;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_items)
@@ -199,7 +201,7 @@ BEGIN
     v_total := v_total + (v_unit_price * v_qty);
   END LOOP;
 
-  UPDATE public.orders SET total_amount = v_total WHERE id = v_order_id;
+  UPDATE public.orders SET total_amount = v_total + 40 WHERE id = v_order_id;
   RETURN v_order_id;
 END;
 $function$;
