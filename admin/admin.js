@@ -283,6 +283,7 @@
         return;
       }
     }
+    const replacedSizeGrams = new Set();
     for (const item of sizePhotoFiles) {
       const file=item.file;
       if(!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size>5*1024*1024){button.disabled=false;productMessage("Use JPG, PNG or WEBP photos up to 5 MB each.");return;}
@@ -291,7 +292,11 @@
       const {error:uploadError}=await db.storage.from("product-images").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
       if(uploadError){button.disabled=false;productMessage("Size photo upload failed: "+uploadError.message);return;}
       const url=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
-      sizeImages[item.grams]=[...(Array.isArray(sizeImages[item.grams])?sizeImages[item.grams]:sizeImages[item.grams]?[sizeImages[item.grams]]:[]),url];
+      if (!replacedSizeGrams.has(item.grams)) {
+        sizeImages[item.grams]=[];
+        replacedSizeGrams.add(item.grams);
+      }
+      sizeImages[item.grams].push(url);
     }
     payload.size_images=sizeImages;
     payload.images=images; payload.image_url=images[0]||null;
