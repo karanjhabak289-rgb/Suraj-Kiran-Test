@@ -60,7 +60,7 @@
     const sizes=parsedPackSizes(), base=Number(el("productPrice").value), host=el("sizePricePreview");
     if(!sizes.length){host.textContent="No variable pack sizes set. This product will use its fixed pack price.";return;}
     if(!Number.isFinite(base)||base<0){host.textContent="Enter a valid base price to preview pack prices.";return;}
-    host.innerHTML="<strong>Automatic pack prices (based on ₹"+base.toLocaleString("en-IN")+"/kg):</strong><br>"+sizes.map(g=>g+"g = ₹"+(base*g/1000).toLocaleString("en-IN",{maximumFractionDigits:2})).join(" · ");
+    const basis=Number(el("productPriceBasis").value); if(!Number.isInteger(basis)||basis<1){host.textContent="Enter a valid reference weight in grams.";return;} host.innerHTML="<strong>Automatic pack prices (₹"+base.toLocaleString("en-IN")+" per "+basis+"g):</strong><br>"+sizes.map(g=>g+"g = ₹"+(base*g/basis).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})).join(" · ");
   }
   function renderSizePhotoFields(existing={}) {
     const host=el("sizePhotoFields");
@@ -70,6 +70,7 @@
   }
   el("productSizes").addEventListener("input",()=>renderSizePhotoFields(productsCache.find(p=>String(p.id)===String(el("productId").value))?.size_images||{}));
   el("productPrice").addEventListener("input",updateSizePricePreview);
+  el("productPriceBasis").addEventListener("input",updateSizePricePreview);
 
   function imageList(value) {
     if (Array.isArray(value)) return value.filter(v => typeof v === "string" && v.trim());
@@ -145,7 +146,7 @@
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Delivered"),
       db.from("orders").select("id,customer_name,phone,total_amount,order_status,payment_status,created_at").order("created_at",{ascending:false}).limit(10),
-      db.from("products").select("id,slug,name,sku,weight_grams,price,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
+      db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
     ]);
     el("totalOrders").textContent = all.count ?? "—";
     el("pendingOrders").textContent = pending.count ?? "—";
@@ -166,7 +167,7 @@
       el("productsBody").innerHTML = '<tr><td colspan="7">Products unavailable.</td></tr>';
       el("productsError").hidden = false; el("productsError").textContent = products.error.message;
     } else {
-      productsCache = products.data || [];
+      productsCache = (products.data || []).map(p=>({...p,price_basis_grams:p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100))}));
       renderProducts();
     }
     const movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).limit(20);
@@ -222,7 +223,7 @@
     el("productId").value=p.id; el("productName").value=p.name||"";
     el("productSlug").value=p.slug||""; el("productSku").value=p.sku||"";
     el("productCategory").value=p.category||""; el("productWeight").value=p.weight_grams||"";
-    el("productPrice").value=p.price??""; el("productStock").value=p.stock_quantity??0;
+    el("productPrice").value=p.price??""; el("productPriceBasis").value=p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100)); el("productStock").value=p.stock_quantity??0;
     el("productUnit").value=p.unit||""; el("productGrams").value=p.grams||"";
     el("productSizes").value=Array.isArray(p.sizes)?p.sizes.join(","):"";
     renderSizePhotoFields(p.size_images||{});
@@ -246,11 +247,11 @@
     const sizeImages={...(productsCache.find(p=>p.id===id)?.size_images || {})};
     const sizePhotoFiles=Array.from(el("sizePhotoFields").querySelectorAll("[data-size-photo-grams]")).flatMap(input=>Array.from(input.files||[]).map(file=>({grams:input.dataset.sizePhotoGrams,file})));
     const highlights=el("productHighlights").value.split("\n").map(v=>v.trim()).filter(Boolean);
-    const weight=Number(el("productWeight").value), price=Number(el("productPrice").value), stock=Number(el("productStock").value);
+    const weight=Number(el("productWeight").value), price=Number(el("productPrice").value), priceBasis=Number(el("productPriceBasis").value), stock=Number(el("productStock").value);
     const slug=el("productSlug").value.trim().toLowerCase();
     const payload={
       name:el("productName").value.trim(),slug,sku:el("productSku").value.trim()||null,
-      category:el("productCategory").value.trim()||null,weight_grams:weight,price,
+      category:el("productCategory").value.trim()||null,weight_grams:weight,price,price_basis_grams:priceBasis,
       stock_quantity:stock,unit:el("productUnit").value.trim()||null,
       grams:el("productGrams").value?Number(el("productGrams").value):null,
       sizes,images,image_url:images[0]||null,size_images:sizeImages,
@@ -258,8 +259,8 @@
       description:el("productDescription").value.trim()||null,
       highlights,is_active:el("productActive").checked,in_stock:el("productInStock").checked
     };
-    if(!payload.name||!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||!Number.isInteger(weight)||weight<1||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0||sizes.some(n=>!Number.isInteger(n)||n<1)){
-      productMessage("Check name, URL ID, weight, price, stock and pack sizes."); return;
+    if(!payload.name||!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||!Number.isInteger(weight)||weight<1||!Number.isFinite(price)||price<0||!Number.isInteger(priceBasis)||priceBasis<1||!Number.isInteger(stock)||stock<0||sizes.some(n=>!Number.isInteger(n)||n<1)){
+      productMessage("Check name, URL ID, weight, price, price reference weight, stock and pack sizes."); return;
     }
     const button=el("saveProductButton"); button.disabled=true;
     if(photoFiles.length){
