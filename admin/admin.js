@@ -97,7 +97,8 @@
     general.forEach((url,index)=>cards.push({url,type:"gallery",index,label:"General gallery"}));
     Object.entries(sizeImages).forEach(([grams,value])=>imageList(value).forEach((url,index)=>cards.push({url,type:"size",grams,index,label:grams+"g pack"})));
     manager.hidden=false;
-    list.innerHTML=cards.length?cards.map(item=>'<article class="image-manager-card"><img src="'+esc(adminPreviewUrl(item.url))+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+'</span><button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></article>').join(""):'<p class="stock-help">No saved product images yet.</p>';
+    const primaryUrl=general[0]||product.image_url||"";
+    list.innerHTML=cards.length?cards.map(item=>'<article class="image-manager-card"><img src="'+esc(adminPreviewUrl(item.url))+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+(item.url===primaryUrl?' · <strong>Primary</strong>':'')+'</span><div class="image-manager-actions">'+(item.url===primaryUrl?'':'<button type="button" class="secondary image-primary-button" data-primary-image="'+esc(item.url)+'">Make primary</button>')+'<button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></div></article>').join(""):'<p class="stock-help">No saved product images yet.</p>';
   }
   function imageObjectPath(url) {
     const marker="/storage/v1/object/public/product-images/",at=String(url||"").indexOf(marker);
@@ -110,6 +111,21 @@
     return refs;
   }
   el("productImageManager").addEventListener("click",async event=>{
+    const primaryButton=event.target.closest("[data-primary-image]");
+    if(primaryButton){
+      const product=productsCache.find(item=>String(item.id)===String(el("productId").value));
+      if(!product)return;
+      const selected=primaryButton.dataset.primaryImage;
+      const current=imageList(product.images);
+      const nextImages=[selected,...current.filter(url=>url!==selected)];
+      primaryButton.disabled=true;productMessage("Setting primary image…");
+      const {error}=await db.from("products").update({images:nextImages,image_url:selected}).eq("id",product.id);
+      if(error){primaryButton.disabled=false;productMessage("Primary image was not changed: "+error.message);return;}
+      product.images=nextImages;product.image_url=selected;
+      renderImageManager(product);
+      productMessage("Primary image updated. It will appear first on the website.",true);
+      return;
+    }
     const button=event.target.closest("[data-remove-image-type]");
     if(!button)return;
     const product=productsCache.find(item=>String(item.id)===String(el("productId").value));
