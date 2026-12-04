@@ -122,10 +122,16 @@ async function loadProductsFromSupabase() {
   if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) return;
   try {
     const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
-    const { data, error } = await db.from("products")
+    let { data, error } = await db.from("products")
       .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock")
       .eq("is_active", true)
       .order("name", { ascending: true });
+    if (error && /price_basis_grams/i.test(error.message || "")) {
+      ({ data, error } = await db.from("products")
+        .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock")
+        .eq("is_active", true)
+        .order("name", { ascending: true }));
+    }
     if (error) throw error;
     if (!Array.isArray(data) || !data.length) return;
     PRODUCTS = data.map(row => ({
