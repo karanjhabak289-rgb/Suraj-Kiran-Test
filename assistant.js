@@ -25,7 +25,7 @@
   const note=$("div","sk-ai-note","Please don't share OTPs, passwords or payment PINs.");
   panel.append(head,feed,quick,form,note);document.body.append(launcher,panel);
   function linkify(node,text){
-    const pattern=/\[([^\]]+)\]\((product\.html\?id=[a-z0-9-]+|https:\/\/wa\.me\/919942995694)\)/gi;
+    const pattern=/\[([^\]]+)\]\((product\.html\?id=[a-z0-9-]+|my-orders\.html|https:\/\/wa\.me\/919942995694)\)/gi;
     let last=0,match;
     while((match=pattern.exec(text))){
       node.append(document.createTextNode(text.slice(last,match.index)));
@@ -98,8 +98,11 @@
     const q=raw.toLowerCase().replace(/[’']/g,"'");
     const ps=getProducts();
     const available=ps.filter(p=>p.inStock!==false);
-    if(/order status|track|delivery|late|refund|return|damaged|missing|complaint|payment|cancel/.test(q)){
-      return "I can help with product information, but I can't see private orders or payment status. Please contact our team on WhatsApp: [Chat with Suraj Kiran](https://wa.me/919942995694).";
+    if(/order status|track( my| an| the)? order|where is my order|delivery status|my order|order update/.test(q)){
+      return "Of course! You can securely check your order and delivery progress here: [Open Order Status](my-orders.html). Sign in using the same email address you used when placing your order.";
+    }
+    if(/late|refund|return|damaged|missing|complaint|payment|cancel/.test(q)){
+      return "For help with a delivery issue, cancellation or payment question, please contact our team on [WhatsApp](https://wa.me/919942995694). You can also check your latest order progress on [Order Status](my-orders.html).";
     }
     if(/human|person|staff|call|contact|whatsapp|team/.test(q)){
       return "You can speak directly with the Suraj Kiran team on [WhatsApp](https://wa.me/919942995694), or email info@surajkiran.in.";
