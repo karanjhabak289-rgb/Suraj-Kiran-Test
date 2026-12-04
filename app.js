@@ -3,7 +3,6 @@
    SURAJ KIRAN — WEBSITE JAVASCRIPT
    ========================================== */
 
-const WHATSAPP_NUMBER = "919942995694";
 const CART_KEY = "surajKiranCart";
 const COD_CHARGE = 40;
 
@@ -126,12 +125,12 @@ async function loadProductsFromSupabase() {
   try {
     const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
     let { data, error } = await db.from("products")
-      .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock")
+      .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
       .eq("is_active", true)
       .order("name", { ascending: true });
     if (error && /price_basis_grams/i.test(error.message || "")) {
       ({ data, error } = await db.from("products")
-        .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock")
+        .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
         .eq("is_active", true)
         .order("name", { ascending: true }));
     }
@@ -152,7 +151,7 @@ async function loadProductsFromSupabase() {
       desc: row.short_description || row.description || "",
       description: row.description || "",
       highlights: Array.isArray(row.highlights) ? row.highlights : [],
-      inStock: row.in_stock !== false
+      inStock: row.in_stock !== false && Number(row.stock_quantity || 0) > 0
     }));
     window.SURAJ_PRODUCTS = PRODUCTS;
   } catch (error) {
@@ -808,7 +807,7 @@ function renderCart() {
   ensureCheckout(summary.lines.length > 0);
 }
 
-/* WHATSAPP CHECKOUT */
+/* CUSTOMER EMAIL VERIFICATION AND COD CHECKOUT */
 
 function ensureCheckout(hasItems) {
   const cartItems = document.getElementById("cartItems");
