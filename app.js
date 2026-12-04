@@ -815,18 +815,13 @@ function ensureCheckout(hasItems) {
     checkout.className = "form-card sk-checkout";
     checkout.innerHTML = `
       <h2>Secure Checkout</h2>
-      <p>Sign in with your email to use your saved delivery details and place your order.</p>
+      <p>Enter your email and we’ll send you a secure sign-in link. You can use your saved delivery details when you return.</p>
       <div id="skAuthArea">
         <form id="skEmailForm">
           <label>Email Address<input id="skCustomerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
-          <button type="submit" class="btn btn-primary full" id="skSendCode">Send email code</button>
+          <button type="submit" class="btn btn-primary full" id="skSendLink">Email me a sign-in link</button>
         </form>
-        <form id="skVerifyForm" hidden>
-          <p class="small muted">Enter the one-time code sent to your email.</p>
-          <label>Email verification code<input id="skEmailCode" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" placeholder="Enter code"></label>
-          <button type="submit" class="btn btn-primary full">Verify email</button>
-        </form>
-        <p id="skAuthMessage" class="small muted" role="status"></p>
+        <p id="skAuthMessage" class="small muted" role="status" aria-live="polite"></p>
       </div>
       <form id="skCustomerForm" hidden>
         <p id="skSignedInEmail" class="small muted"></p>
@@ -836,72 +831,115 @@ function ensureCheckout(hasItems) {
         <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
         <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
         <button type="button" class="btn btn-ghost full" id="skSignOut" style="margin-top:10px">Use another email</button>
-        <p class="small muted">Your order will be saved securely and will appear in our admin dashboard. Payment and delivery will be confirmed by our team.</p>
+        <p class="small muted">Your order will be saved securely. Payment and delivery will be confirmed by our team.</p>
       </form>
       <div id="skOrderSuccess" hidden role="status"></div>
     `;
     cartItems.insertAdjacentElement("afterend", checkout);
-    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(window.SURAJ_SUPABASE_CONFIG.url, window.SURAJ_SUPABASE_CONFIG.publishableKey));
+    const cfg = window.SURAJ_SUPABASE_CONFIG;
+    if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) {
+      checkout.querySelector("#skAuthMessage").textContent = "Secure checkout is temporarily unavailable. Please contact us on WhatsApp.";
+      checkout.querySelector("#skSendLink").disabled = true;
+      return;
+    }
+    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
     const authArea = checkout.querySelector("#skAuthArea");
     const authMessage = checkout.querySelector("#skAuthMessage");
     const emailForm = checkout.querySelector("#skEmailForm");
-    const verifyForm = checkout.querySelector("#skVerifyForm");
     const customerForm = checkout.querySelector("#skCustomerForm");
     const orderSuccess = checkout.querySelector("#skOrderSuccess");
-    let pendingEmail = "";
+
     async function showCustomerForm(user) {
+      if (!user?.email) return;
       authArea.hidden = true;
       customerForm.hidden = false;
       checkout.querySelector("#skSignedInEmail").textContent = "Verified: " + user.email;
-      const {data,error} = await db.from("customer_profiles").select("customer_name,phone,full_address,postal_code").eq("id",user.id).maybeSingle();
-      if (!error && data) {
+      const {data,error} = await db.from("customer_profiles")
+        .select("customer_name,phone,full_address,postal_code")
+        .eq("id",user.id).maybeSingle();
+      if (error) {
+        authMessage.textContent = "We could not load your saved details. Please refresh the page and try again.";
+        return;
+      }
+      if (data) {
         checkout.querySelector("#customerName").value = data.customer_name || "";
         checkout.querySelector("#customerMobile").value = data.phone || "";
         checkout.querySelector("#customerAddress").value = data.full_address || "";
         checkout.querySelector("#customerPin").value = data.postal_code || "";
       }
     }
+
     emailForm.addEventListener("submit", async event => {
       event.preventDefault();
-      pendingEmail = checkout.querySelector("#skCustomerEmail").value.trim().toLowerCase();
-      const button=checkout.querySelector("#skSendCode");button.disabled=true;authMessage.textContent="Sending verification email…";
-      const {error}=await db.auth.signInWithOtp({email:pendingEmail,options:{shouldCreateUser:true}});
-      button.disabled=false;
-      if(error){authMessage.textContent="Could not send code: "+error.message;return;}
-      emailForm.hidden=true;verifyForm.hidden=false;authMessage.textContent="Check your inbox (and spam folder) for the one-time code.";
+      const email = checkout.querySelector("#skCustomerEmail").value.trim().toLowerCase();
+      const button = checkout.querySelector("#skSendLink");
+      button.disabled = true;
+      authMessage.textContent = "Sending secure sign-in link…";
+      const redirectTo = window.location.href.split("#")[0].split("?")[0];
+      const {error} = await db.auth.signInWithOtp({
+        email,
+        options: {shouldCreateUser:true, emailRedirectTo:redirectTo}
+      });
+      button.disabled = false;
+      if (error) {
+        authMessage.textContent = "Could not send the email: " + error.message;
+        return;
+      }
+      emailForm.hidden = true;
+      authMessage.textContent = "Sign-in link sent. Open the email on this device and click the link. If it is not in your inbox, check Spam.";
     });
-    verifyForm.addEventListener("submit", async event => {
+
+    checkout.querySelector("#skSignOut").addEventListener("click", async () => {
+      await db.auth.signOut();
+      customerForm.hidden = true;
+      authArea.hidden = false;
+      emailForm.hidden = false;
+      emailForm.reset();
+      authMessage.textContent = "Enter the email you want to use.";
+    });
+
+    customerForm.addEventListener("submit", async event => {
       event.preventDefault();
-      const token=checkout.querySelector("#skEmailCode").value.trim();
-      const button=verifyForm.querySelector("button");button.disabled=true;authMessage.textContent="Verifying…";
-      const {data,error}=await db.auth.verifyOtp({email:pendingEmail,token,type:"email"});
-      button.disabled=false;
-      if(error){authMessage.textContent="Verification failed: "+error.message;return;}
-      await showCustomerForm(data.user);
+      const summary = cartSummary();
+      if (!summary.lines.length) { alert("Your shopping bag is empty."); return; }
+      const name = checkout.querySelector("#customerName").value.trim();
+      const mobile = checkout.querySelector("#customerMobile").value.trim();
+      const address = checkout.querySelector("#customerAddress").value.trim();
+      const pin = checkout.querySelector("#customerPin").value.trim();
+      if (!name || !address || !/^[0-9]{10}$/.test(mobile) || !/^[0-9]{6}$/.test(pin)) {
+        alert("Please enter a valid name, 10-digit mobile number, address and 6-digit PIN code.");
+        return;
+      }
+      const button = checkout.querySelector("#skPlaceOrder");
+      button.disabled = true;
+      button.textContent = "Saving order…";
+      const items = summary.lines.map(line => ({slug:line.product.id, grams:line.grams, quantity:line.qty}));
+      const {data,error} = await db.rpc("create_customer_order", {
+        p_customer_name:name, p_phone:mobile, p_full_address:address,
+        p_postal_code:pin, p_items:items
+      });
+      button.disabled = false;
+      button.textContent = "Place Order";
+      if (error) {
+        alert("We could not save your order: " + error.message);
+        return;
+      }
+      localStorage.removeItem(CART_KEY);
+      updateCount();
+      renderCart();
+      checkout.style.display = "";
+      customerForm.hidden = true;
+      authArea.hidden = true;
+      orderSuccess.hidden = false;
+      orderSuccess.innerHTML = "<h3>Thank you! Your order has been received.</h3><p>Order reference: <strong>" + escapeHtml(data) + "</strong></p><p>Our team will contact you to confirm availability, delivery and payment.</p><a class='btn btn-primary' href='products.html'>Continue Shopping</a>";
     });
-    checkout.querySelector("#skSignOut").addEventListener("click",async()=>{
-      await db.auth.signOut();customerForm.hidden=true;authArea.hidden=false;emailForm.hidden=false;verifyForm.hidden=true;authMessage.textContent="Enter the email you want to use.";
-    });
-    customerForm.addEventListener("submit",async event=>{
-      event.preventDefault();
-      const summary=cartSummary();
-      if(!summary.lines.length){alert("Your shopping bag is empty.");return;}
-      const name=checkout.querySelector("#customerName").value.trim();
-      const mobile=checkout.querySelector("#customerMobile").value.trim();
-      const address=checkout.querySelector("#customerAddress").value.trim();
-      const pin=checkout.querySelector("#customerPin").value.trim();
-      if(!name||!address||!/^[0-9]{10}$/.test(mobile)||!/^[0-9]{6}$/.test(pin)){alert("Please enter valid delivery details.");return;}
-      const button=checkout.querySelector("#skPlaceOrder");button.disabled=true;button.textContent="Saving order…";
-      const items=summary.lines.map(line=>({slug:line.product.id,grams:line.grams,quantity:line.qty}));
-      const {data,error}=await db.rpc("create_customer_order",{p_customer_name:name,p_phone:mobile,p_full_address:address,p_postal_code:pin,p_items:items});
-      button.disabled=false;button.textContent="Place Order";
-      if(error){alert("We could not save your order: "+error.message);return;}
-      localStorage.removeItem(CART_KEY);updateCount();renderCart();checkout.style.display="";
-      customerForm.hidden=true;authArea.hidden=true;orderSuccess.hidden=false;
-      orderSuccess.innerHTML="<h3>Thank you! Your order has been received.</h3><p>Order reference: <strong>"+escapeHtml(data)+"</strong></p><p>Our team will contact you to confirm availability, delivery and payment.</p><a class='btn btn-primary' href='products.html'>Continue Shopping</a>";
-    });
-    db.auth.getSession().then(({data})=>{
-      if(data.session?.user)void showCustomerForm(data.session.user);
+
+    db.auth.getSession().then(({data,error}) => {
+      if (error) {
+        authMessage.textContent = "Please request a new sign-in link.";
+        return;
+      }
+      if (data.session?.user) void showCustomerForm(data.session.user);
     });
   }
   checkout.style.display = hasItems ? "" : "none";
