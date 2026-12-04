@@ -836,7 +836,7 @@ function ensureCheckout(hasItems) {
         <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
         <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
         <button type="button" class="btn btn-ghost full" id="skSignOut" style="margin-top:10px">Use another email</button>
-        <p class="small muted">Your order will be saved securely and will appear in your customer order history and our admin dashboard. Payment and delivery will be confirmed by our team.</p>
+        <p class="small muted">Your order will be saved securely and will appear in our admin dashboard. Payment and delivery will be confirmed by our team.</p>
       </form>
       <div id="skOrderSuccess" hidden role="status"></div>
     `;
