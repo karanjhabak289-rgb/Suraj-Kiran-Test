@@ -243,7 +243,7 @@ function priceFor(product, grams) {
 function fixedPackGrams(product) {
   const explicit = Number(product.grams || product.weight_grams || 0);
   if (Number.isFinite(explicit) && explicit > 0) return explicit;
-  const unitMatch = String(product.unit || "").match(/(\\d+(?:\\.\\d+)?)\\s*(kg|g)/i);
+  const unitMatch = String(product.unit || "").match(/(\d+(?:\.\d+)?)\s*(kg|g)/i);
   if (unitMatch) return Number(unitMatch[1]) * (/kg/i.test(unitMatch[2]) ? 1000 : 1);
   return Number(product.priceBasisGrams || product.price_basis_grams || 100);
 }
