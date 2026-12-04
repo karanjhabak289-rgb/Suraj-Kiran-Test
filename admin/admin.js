@@ -1,0 +1,363 @@
+(() => {
+  const cfg = window.SURAJ_SUPABASE_CONFIG;
+  const el = id => document.getElementById(id);
+  const login = el("loginPanel"), dash = el("dashboardPanel");
+  const loginForm = el("loginForm"), loginBtn = el("loginButton");
+  const loginMsg = el("loginMessage");
+  if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) {
+    loginMsg.textContent = "Supabase connection is not configured.";
+    loginBtn.disabled = true;
+    return;
+  }
+  const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
+  const esc = v => String(v ?? "—").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+  const money = v => new Intl.NumberFormat("en-IN", {
+    style:"currency",currency:"INR",maximumFractionDigits:2
+  }).format(Number(v)||0);
+  const date = v => v ? new Date(v).toLocaleDateString("en-IN") : "—";
+  const orderStates = ["Pending","Processing","Dispatched","Delivered","Cancelled"];
+  let productsCache = [];
+
+  function signedOut(message = "") {
+    login.hidden = false; dash.hidden = true; loginMsg.textContent = message;
+  }
+  function productMessage(message, ok = false) {
+    el("productMessage").textContent = message;
+    el("productMessage").className = "form-message" + (ok ? " success" : "");
+  }
+  function resetProductForm() {
+    el("productForm").reset();
+    el("productImageManager").hidden = true;
+    el("productImageList").innerHTML = "";
+    el("productPhotoFiles").value = "";
+    el("sizePhotoFields").innerHTML = "";
+    el("productId").value = "";
+    el("productActive").checked = true;
+    el("productInStock").checked = true;
+    el("productStock").value = "0";
+    el("saveProductButton").textContent = "Save product";
+    el("cancelEditButton").hidden = true;
+    productMessage("");
+  }
+  function renderProducts() {
+    const body = el("productsBody");
+    body.innerHTML = productsCache.length ? productsCache.map(p =>
+      '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku)+'</td><td>'+esc(p.weight_grams)+' g</td><td>'+money(p.price)+'</td><td>'+esc(p.stock_quantity)+'</td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td><td><button type="button" class="secondary edit-button" data-edit-product="'+esc(p.id)+'">Edit</button></td></tr>'
+    ).join("") : '<tr><td colspan="7">No products found.</td></tr>';
+    const stockSelect = el("stockProduct");
+    const previous = stockSelect.value;
+    stockSelect.innerHTML = '<option value="">Select product</option>' +
+      productsCache.map(p => '<option value="'+esc(p.id)+'">'+esc(p.name)+' (stock: '+esc(p.stock_quantity)+')</option>').join("");
+    if (productsCache.some(p => p.id === previous)) stockSelect.value = previous;
+  }
+
+  function parsedPackSizes() {
+    return [...new Set(el("productSizes").value.split(",").map(v=>Number(v.trim())).filter(v=>Number.isInteger(v)&&v>0))].sort((a,b)=>a-b);
+  }
+  function updateSizePricePreview() {
+    const sizes=parsedPackSizes(), base=Number(el("productPrice").value), host=el("sizePricePreview");
+    if(!sizes.length){host.textContent="No variable pack sizes set. This product will use its fixed pack price.";return;}
+    if(!Number.isFinite(base)||base<0){host.textContent="Enter a valid base price to preview pack prices.";return;}
+    const basis=Number(el("productPriceBasis").value); if(!Number.isInteger(basis)||basis<1){host.textContent="Enter a valid reference weight in grams.";return;} host.innerHTML="<strong>Automatic pack prices (₹"+base.toLocaleString("en-IN")+" per "+basis+"g):</strong><br>"+sizes.map(g=>g+"g = ₹"+(base*g/basis).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})).join(" · ");
+  }
+  function renderSizePhotoFields(existing={}) {
+    const host=el("sizePhotoFields");
+    const sizes=parsedPackSizes();
+    const fixedGrams=Number(el("productGrams").value||el("productWeight").value);
+    const photoGrams=sizes.length?sizes:(Number.isInteger(fixedGrams)&&fixedGrams>0?[fixedGrams]:[]);
+    host.innerHTML=photoGrams.map(grams=>'<div class="size-photo-field"><label for="sizePhoto-'+grams+'">'+(sizes.length?grams+'g pack photo':'Fixed pack photo ('+grams+'g)')+'</label><input id="sizePhoto-'+grams+'" data-size-photo-grams="'+grams+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="stock-help">'+(imageList(existing[String(grams)]).length?imageList(existing[String(grams)]).length+' saved image(s)':'No pack-specific image saved')+'</span></div>').join("");
+    updateSizePricePreview();
+  }
+  const currentSizeImages=()=>productsCache.find(p=>String(p.id)===String(el("productId").value))?.size_images||{};
+  el("productSizes").addEventListener("input",()=>renderSizePhotoFields(currentSizeImages()));
+  el("productGrams").addEventListener("input",()=>{if(!parsedPackSizes().length)renderSizePhotoFields(currentSizeImages());});
+  el("productWeight").addEventListener("input",()=>{if(!parsedPackSizes().length)renderSizePhotoFields(currentSizeImages());});
+  el("productPrice").addEventListener("input",updateSizePricePreview);
+  el("productPriceBasis").addEventListener("input",updateSizePricePreview);
+
+  function imageList(value) {
+    if (Array.isArray(value)) return value.filter(v => typeof v === "string" && v.trim());
+    return typeof value === "string" && value.trim() ? [value] : [];
+  }
+  function adminPreviewUrl(value) {
+    const url=String(value||"").trim();
+    if(!url)return "";
+    if(/^(https?:|data:|blob:|\/\/|\/)/i.test(url))return url;
+    return "../"+url.replace(/^\.\//,"");
+  }
+  function renderImageManager(product) {
+    const manager=el("productImageManager"), list=el("productImageList");
+    if(!manager||!list||!product)return;
+    const general=imageList(product.images);
+    if(!general.length&&product.image_url)general.push(product.image_url);
+    const sizeImages=product.size_images&&typeof product.size_images==="object"?product.size_images:{};
+    const cards=[];
+    general.forEach((url,index)=>cards.push({url,type:"gallery",index,label:"General gallery"}));
+    Object.entries(sizeImages).forEach(([grams,value])=>imageList(value).forEach((url,index)=>cards.push({url,type:"size",grams,index,label:grams+"g pack"})));
+    manager.hidden=false;
+    const primaryUrl=general[0]||product.image_url||"";
+    list.innerHTML=cards.length?cards.map(item=>'<article class="image-manager-card"><img src="'+esc(adminPreviewUrl(item.url))+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+(item.url===primaryUrl?' · <strong>Primary</strong>':'')+'</span><div class="image-manager-actions">'+(item.url===primaryUrl?'':'<button type="button" class="secondary image-primary-button" data-primary-image="'+esc(item.url)+'">Make primary</button>')+'<button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></div></article>').join(""):'<p class="stock-help">No saved product images yet.</p>';
+  }
+  function imageObjectPath(url) {
+    const marker="/storage/v1/object/public/product-images/",at=String(url||"").indexOf(marker);
+    if(at<0)return null;
+    try{return decodeURIComponent(String(url).slice(at+marker.length).split("?")[0]);}catch{return null;}
+  }
+  function productImageRefs(product) {
+    const refs=[...imageList(product.images),...imageList(product.image_url)];
+    Object.values(product.size_images&&typeof product.size_images==="object"?product.size_images:{}).forEach(value=>refs.push(...imageList(value)));
+    return refs;
+  }
+  el("productImageManager").addEventListener("click",async event=>{
+    const primaryButton=event.target.closest("[data-primary-image]");
+    if(primaryButton){
+      const product=productsCache.find(item=>String(item.id)===String(el("productId").value));
+      if(!product)return;
+      const selected=primaryButton.dataset.primaryImage;
+      const current=imageList(product.images);
+      const nextImages=[selected,...current.filter(url=>url!==selected)];
+      primaryButton.disabled=true;productMessage("Setting primary image…");
+      const {error}=await db.from("products").update({images:nextImages,image_url:selected}).eq("id",product.id);
+      if(error){primaryButton.disabled=false;productMessage("Primary image was not changed: "+error.message);return;}
+      product.images=nextImages;product.image_url=selected;
+      renderImageManager(product);
+      productMessage("Primary image updated. It will appear first on the website.",true);
+      return;
+    }
+    const button=event.target.closest("[data-remove-image-type]");
+    if(!button)return;
+    const product=productsCache.find(item=>String(item.id)===String(el("productId").value));
+    if(!product)return;
+    const type=button.dataset.removeImageType,index=Number(button.dataset.imageIndex),grams=button.dataset.imageGrams;
+    const nextImages=imageList(product.images);
+    if(!nextImages.length&&product.image_url)nextImages.push(product.image_url);
+    const nextSizeImages={...(product.size_images&&typeof product.size_images==="object"?product.size_images:{})};
+    let removedUrl=null;
+    if(type==="gallery"){if(!Number.isInteger(index)||!nextImages[index])return;removedUrl=nextImages.splice(index,1)[0];}
+    else if(type==="size"&&grams){const values=imageList(nextSizeImages[grams]);if(!Number.isInteger(index)||!values[index])return;removedUrl=values.splice(index,1)[0];if(values.length)nextSizeImages[grams]=values;else delete nextSizeImages[grams];}
+    else return;
+    if(!window.confirm("Remove this image from "+product.name+"?"))return;
+    button.disabled=true;productMessage("Removing image…");
+    const {error}=await db.from("products").update({images:nextImages,image_url:nextImages[0]||null,size_images:nextSizeImages}).eq("id",product.id);
+    if(error){button.disabled=false;productMessage("Image was not removed: "+error.message);return;}
+    product.images=nextImages;product.image_url=nextImages[0]||null;product.size_images=nextSizeImages;
+    renderImageManager(product);
+    let message="Image removed from this product.";
+    if(!productImageRefs(product).includes(removedUrl)){
+      const {data:others,error:lookupError}=await db.from("products").select("images,image_url,size_images").neq("id",product.id);
+      const usedElsewhere=!lookupError&&(others||[]).some(row=>productImageRefs(row).includes(removedUrl));
+      const objectPath=imageObjectPath(removedUrl);
+      if(!lookupError&&!usedElsewhere&&objectPath){
+        const {error:deleteError}=await db.storage.from("product-images").remove([objectPath]);
+        if(deleteError)message+=" Storage cleanup failed: "+deleteError.message;
+        else message+=" Unused storage file deleted.";
+      }
+    }
+    productMessage(message,true);
+  });
+
+  async function loadDashboard() {
+    el("dataStatus").textContent = "Loading secure dashboard data…";
+    el("ordersError").hidden = true; el("productsError").hidden = true;
+    const [all,pending,processing,delivered,orders,products] = await Promise.all([
+      db.from("orders").select("id",{count:"exact",head:true}),
+      db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Pending"),
+      db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
+      db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Delivered"),
+      db.from("orders").select("undefined").order("created_at",{ascending:false}),
+      db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
+    ]);
+    el("totalOrders").textContent = all.count ?? "—";
+    el("pendingOrders").textContent = pending.count ?? "—";
+    el("processingOrders").textContent = processing.count ?? "—";
+    el("deliveredOrders").textContent = delivered.count ?? "—";
+    if (orders.error) {
+      el("ordersBody").innerHTML = '<tr><td colspan="6">Orders unavailable.</td></tr>';
+      el("ordersError").hidden = false; el("ordersError").textContent = orders.error.message;
+    } else if (!orders.data?.length) {
+      el("ordersBody").innerHTML = '<tr><td colspan="6">No orders found yet.</td></tr>';
+    } else {
+      el("ordersBody").innerHTML = orders.data.map(o =>
+        '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+money(o.total_amount)+'<br><small>COD fee: '+money(o.cod_charge||40)+'</small></td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><strong>'+esc(o.payment_method||"COD")+'</strong><br><small>'+esc(o.payment_status)+'</small></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td></tr>'
+      ).join("");
+    }
+    if (products.error) {
+      productsCache = [];
+      el("productsBody").innerHTML = '<tr><td colspan="7">Products unavailable.</td></tr>';
+      el("productsError").hidden = false; el("productsError").textContent = products.error.message;
+    } else {
+      productsCache = (products.data || []).map(p=>({...p,price_basis_grams:p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100))}));
+      renderProducts();
+    }
+    const movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).limit(20);
+    if (movements.error) {
+      el("movementsBody").innerHTML = '<tr><td colspan="4">History unavailable.</td></tr>';
+      el("movementsError").hidden = false; el("movementsError").textContent = movements.error.message;
+    } else {
+      el("movementsBody").innerHTML = (movements.data || []).map(m => {
+        const p = productsCache.find(x => x.id === m.product_id);
+        const n = Number(m.quantity_change);
+        return '<tr><td>'+date(m.created_at)+'</td><td>'+esc(p?.name || "Product")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason)+'</td></tr>';
+      }).join("") || '<tr><td colspan="4">No stock movements yet.</td></tr>';
+    }
+    const errors = [all.error,pending.error,processing.error,delivered.error,orders.error,products.error].filter(Boolean);
+    el("dataStatus").textContent = errors.length ? "Some records could not be loaded. Check the displayed errors." : "Dashboard data loaded successfully.";
+  }
+  async function verify(session) {
+    if (!session?.user) { signedOut(); return; }
+    const {data,error} = await db.rpc("is_admin");
+    if (error || data !== true) {
+      await db.auth.signOut(); signedOut("This account is not authorised."); return;
+    }
+    login.hidden = true; dash.hidden = false;
+    el("signedInAs").textContent = "Signed in as " + session.user.email;
+    await loadDashboard();
+  }
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault(); loginBtn.disabled = true; loginBtn.textContent = "Signing in…";
+    const {data,error} = await db.auth.signInWithPassword({
+      email:el("email").value.trim(),password:el("password").value
+    });
+    if (error) signedOut("Sign-in failed. Check your details.");
+    else await verify(data.session);
+    loginBtn.disabled = false; loginBtn.textContent = "Sign in securely";
+  });
+  el("refreshButton").addEventListener("click", loadDashboard);
+  el("signOutButton").addEventListener("click", async () => { await db.auth.signOut(); signedOut(); });
+  el("ordersBody").addEventListener("click", async event => {
+    const button=event.target.closest("[data-order-details]");
+    if(!button)return;
+    const orderId=button.dataset.orderDetails;
+    const existing=el("order-items-"+orderId);
+    if(existing){existing.remove();button.textContent="View items";return;}
+    button.disabled=true;button.textContent="Loading…";
+    const {data,error}=await db.from("order_items").select("product_name,quantity,unit_price").eq("order_id",orderId).order("created_at",{ascending:true});
+    button.disabled=false;button.textContent="Hide items";
+    const row=document.createElement("tr");row.id="order-items-"+orderId;
+    const cell=document.createElement("td");cell.colSpan=6;
+    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>'<li>'+esc(item.product_name)+' — '+esc(item.quantity)+' × '+money(item.unit_price)+'</li>').join("")+'</ul>':'No item details found.';
+    row.appendChild(cell);button.closest("tr").after(row);
+  });
+  el("ordersBody").addEventListener("change", async event => {
+    const select = event.target.closest("[data-order-id]");
+    if (!select) return;
+    const previous = select.dataset.current;
+    select.disabled = true;
+    const {error} = await db.from("orders").update({order_status:select.value}).eq("id",select.dataset.orderId);
+    if (error) { alert("Order status was not saved: " + error.message); select.value = previous; }
+    else { select.dataset.current = select.value; await loadDashboard(); }
+    select.disabled = false;
+  });
+  el("productsBody").addEventListener("click", event => {
+    const button = event.target.closest("[data-edit-product]");
+    if (!button) return;
+    const p = productsCache.find(item => item.id === button.dataset.editProduct);
+    if (!p) return;
+    el("productId").value=p.id; el("productName").value=p.name||"";
+    el("productSlug").value=p.slug||""; el("productSku").value=p.sku||"";
+    el("productCategory").value=p.category||""; el("productWeight").value=p.weight_grams||"";
+    el("productPrice").value=p.price??""; el("productPriceBasis").value=p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100)); el("productStock").value=p.stock_quantity??0;
+    el("productUnit").value=p.unit||""; el("productGrams").value=p.grams||"";
+    el("productSizes").value=Array.isArray(p.sizes)?p.sizes.join(","):"";
+    renderSizePhotoFields(p.size_images||{});
+    el("productImages").value=Array.isArray(p.images)?p.images.join("\n"):(p.image_url||"");
+    el("productPhotoFiles").value="";
+    el("productShort").value=p.short_description||"";
+    el("productDescription").value=p.description||"";
+    el("productHighlights").value=Array.isArray(p.highlights)?p.highlights.join("\n"):"";
+    renderImageManager(p);
+    el("productActive").checked=!!p.is_active; el("productInStock").checked=p.in_stock!==false;
+    el("saveProductButton").textContent="Update product"; el("cancelEditButton").hidden=false;
+    productMessage("Editing "+p.name); el("productName").focus();
+  });
+  el("cancelEditButton").addEventListener("click", resetProductForm);
+  el("productForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const id=el("productId").value;
+    const sizes=el("productSizes").value.split(",").map(v=>v.trim()).filter(Boolean).map(Number);
+    let images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
+    const photoFiles=Array.from(el("productPhotoFiles").files || []);
+    const sizeImages={...(productsCache.find(p=>p.id===id)?.size_images || {})};
+    const sizePhotoFiles=Array.from(el("sizePhotoFields").querySelectorAll("[data-size-photo-grams]")).flatMap(input=>Array.from(input.files||[]).map(file=>({grams:input.dataset.sizePhotoGrams,file})));
+    const highlights=el("productHighlights").value.split("\n").map(v=>v.trim()).filter(Boolean);
+    const weight=Number(el("productWeight").value), price=Number(el("productPrice").value), priceBasis=Number(el("productPriceBasis").value), stock=Number(el("productStock").value);
+    const slug=el("productSlug").value.trim().toLowerCase();
+    const payload={
+      name:el("productName").value.trim(),slug,sku:el("productSku").value.trim()||null,
+      category:el("productCategory").value.trim()||null,weight_grams:weight,price,price_basis_grams:priceBasis,
+      stock_quantity:stock,unit:el("productUnit").value.trim()||null,
+      grams:el("productGrams").value?Number(el("productGrams").value):null,
+      sizes,images,image_url:images[0]||null,size_images:sizeImages,
+      short_description:el("productShort").value.trim()||null,
+      description:el("productDescription").value.trim()||null,
+      highlights,is_active:el("productActive").checked,in_stock:el("productInStock").checked
+    };
+    if(!payload.name||!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||!Number.isInteger(weight)||weight<1||!Number.isFinite(price)||price<0||!Number.isInteger(priceBasis)||priceBasis<1||!Number.isInteger(stock)||stock<0||sizes.some(n=>!Number.isInteger(n)||n<1)){
+      productMessage("Check name, URL ID, weight, price, price reference weight, stock and pack sizes."); return;
+    }
+    const button=el("saveProductButton"); button.disabled=true;
+    if(photoFiles.length){
+      productMessage("Uploading product photos…");
+      try {
+        for(const file of photoFiles){
+          if(!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5*1024*1024){
+            throw new Error("Use JPG, PNG or WEBP photos up to 5 MB each.");
+          }
+          const safeName=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,"-");
+          const path=slug+"/"+crypto.randomUUID()+"-"+safeName;
+          const {error:uploadError}=await db.storage.from("product-images").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+          if(uploadError) throw uploadError;
+          const {data:publicData}=db.storage.from("product-images").getPublicUrl(path);
+          images.push(publicData.publicUrl);
+        }
+      } catch(uploadError) {
+        button.disabled=false;
+        productMessage("Photo upload failed: "+uploadError.message);
+        return;
+      }
+    }
+    const replacedSizeGrams = new Set();
+    for (const item of sizePhotoFiles) {
+      const file=item.file;
+      if(!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size>5*1024*1024){button.disabled=false;productMessage("Use JPG, PNG or WEBP photos up to 5 MB each.");return;}
+      const safeName=file.name.toLowerCase().replace(/[^a-z0-9._-]+/g,"-");
+      const path=slug+"/size-"+item.grams+"/"+crypto.randomUUID()+"-"+safeName;
+      const {error:uploadError}=await db.storage.from("product-images").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+      if(uploadError){button.disabled=false;productMessage("Size photo upload failed: "+uploadError.message);return;}
+      const url=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+      if (!replacedSizeGrams.has(item.grams)) {
+        sizeImages[item.grams]=[];
+        replacedSizeGrams.add(item.grams);
+      }
+      sizeImages[item.grams].push(url);
+    }
+    payload.size_images=sizeImages;
+    payload.images=images; payload.image_url=images[0]||null;
+    productMessage("Saving product…");
+    const result=id
+      ? await db.from("products").update(payload).eq("id",id)
+      : await db.from("products").insert(payload);
+    button.disabled=false;
+    if(result.error){productMessage("Could not save: "+result.error.message);return;}
+    resetProductForm(); productMessage(id?"Product updated successfully.":"Product added successfully.",true);
+    await loadDashboard();
+  });
+  el("stockForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const productId=el("stockProduct").value, change=Number(el("stockChange").value), reason=el("stockReason").value.trim();
+    if(!productId||!Number.isInteger(change)||change===0||!reason){el("stockMessage").textContent="Select a product, enter a non-zero whole quantity and reason.";return;}
+    const button=el("stockSaveButton");button.disabled=true;el("stockMessage").textContent="Saving adjustment…";
+    const {data,error}=await db.rpc("adjust_product_stock",{p_product_id:productId,p_quantity_change:change,p_reason:reason});
+    button.disabled=false;
+    if(error){el("stockMessage").textContent="Not saved: "+error.message;return;}
+    el("stockForm").reset();el("stockMessage").textContent="Stock updated. New balance: "+data;
+    await loadDashboard();
+  });
+  db.auth.getSession().then(({data,error})=>{
+    if(error){signedOut("Please sign in again.");return;}
+    if(data.session)void verify(data.session);else signedOut();
+  });
+  db.auth.onAuthStateChange((_event,session)=>{if(!session)signedOut();});
+})();
