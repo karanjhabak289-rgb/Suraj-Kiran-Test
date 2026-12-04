@@ -10,6 +10,16 @@ ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS cancellation_message text,
   ADD COLUMN IF NOT EXISTS cancellation_requested_at timestamptz;
 
+-- Basic abuse guard for unauthenticated guest checkout (per email + mobile).
+CREATE TABLE IF NOT EXISTS public.guest_order_attempts (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_email text NOT NULL,
+  phone text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.guest_order_attempts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.guest_order_attempts FROM anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.create_guest_customer_order(
   p_customer_name text,
   p_phone text,
@@ -33,6 +43,7 @@ DECLARE
   v_unit_price numeric(12,2);
   v_subtotal numeric(12,2) := 0;
   v_cod_charge constant numeric(12,2) := 40;
+  v_recent_count integer;
 BEGIN
   IF length(btrim(coalesce(p_customer_name,''))) NOT BETWEEN 2 AND 100
      OR p_phone !~ '^[0-9]{10}$'
@@ -47,6 +58,18 @@ BEGIN
      OR jsonb_array_length(p_items) > 30 THEN
     RAISE EXCEPTION 'Your shopping bag is empty or contains too many lines';
   END IF;
+
+  SELECT count(*) INTO v_recent_count
+    FROM public.guest_order_attempts
+   WHERE customer_email = v_email
+     AND phone = p_phone
+     AND created_at > now() - interval '1 hour';
+  IF v_recent_count >= 5 THEN
+    RAISE EXCEPTION 'Too many orders were submitted recently. Please try again later.';
+  END IF;
+
+  INSERT INTO public.guest_order_attempts (customer_email, phone)
+  VALUES (v_email, p_phone);
 
   INSERT INTO public.orders
     (customer_id, customer_email, customer_name, phone, full_address,
