@@ -189,7 +189,7 @@
       el("ordersBody").innerHTML = '<tr><td colspan="7">No orders found yet.</td></tr>';
     } else {
       el("ordersBody").innerHTML = orders.data.map(o =>
-        '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+money(o.total_amount)+'<br><small>COD fee: '+money(o.cod_charge||40)+'</small></td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><strong>'+(o.cancellation_requested_at?'CANCELLATION REQUESTED<br>':'')+esc(o.payment_method||"COD")+'</strong><br><label class="small">Payment status <select class="status-select" data-payment-order-id="'+esc(o.id)+'" data-current-payment="'+esc(o.payment_status||"Pending")+'" aria-label="Update payment status"><option '+((o.payment_status||"Pending")==="Pending"?"selected":"")+' value="Pending">Pending</option><option '+(o.payment_status==="Paid"?"selected":"")+' value="Paid">Paid</option></select></label></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td><td>'+(o.order_status==="Cancelled"?'<span class="pill off">Cancelled</span>':'<button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">Cancel order</button>')+'</td></tr>'
+        '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+money(o.total_amount)+'<br><small>COD fee: '+money(o.cod_charge||40)+'</small></td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><strong>'+(o.cancellation_requested_at?'CANCELLATION REQUESTED<br>':'')+esc(o.payment_method||"COD")+'</strong><br><label class="small payment-paid-toggle"><input type="checkbox" data-payment-order-id="'+esc(o.id)+'" '+(o.payment_status==="Paid"?"checked":"")+' aria-label="Mark order payment as paid"> Mark as Paid</label><br><small>'+esc(o.payment_status||"Pending")+'</small></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td><td>'+(o.order_status==="Cancelled"?'<span class="pill off">Cancelled</span>':'<button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">Cancel order</button>')+'</td></tr>'
       ).join("");
     }
     if (products.error) {
@@ -260,24 +260,22 @@
     row.appendChild(cell);button.closest("tr").after(row);
   });
   el("ordersBody").addEventListener("change", async event => {
-    const paymentSelect = event.target.closest("[data-payment-order-id]");
-    if (paymentSelect) {
-      const previous = paymentSelect.dataset.currentPayment;
-      const next = paymentSelect.value;
-      if (next === "Paid" && previous !== "Paid" && !window.confirm("Confirm that payment has actually been received? For COD, mark Paid only after cash is collected.")) {
-        paymentSelect.value = previous;
+    const paymentCheckbox = event.target.closest("[data-payment-order-id]");
+    if (paymentCheckbox) {
+      const next = paymentCheckbox.checked ? "Paid" : "Pending";
+      if (next === "Paid" && !window.confirm("Confirm that payment has actually been received? For COD, tick this only after cash is collected.")) {
+        paymentCheckbox.checked = false;
         return;
       }
-      paymentSelect.disabled = true;
-      const {error} = await db.from("orders").update({payment_status:next}).eq("id",paymentSelect.dataset.paymentOrderId);
+      paymentCheckbox.disabled = true;
+      const {error} = await db.from("orders").update({payment_status:next}).eq("id",paymentCheckbox.dataset.paymentOrderId);
       if (error) {
         alert("Payment status was not saved: " + error.message);
-        paymentSelect.value = previous;
+        paymentCheckbox.checked = !paymentCheckbox.checked;
       } else {
-        paymentSelect.dataset.currentPayment = next;
         await loadDashboard();
       }
-      paymentSelect.disabled = false;
+      paymentCheckbox.disabled = false;
       return;
     }
     const select = event.target.closest("[data-order-id]");
