@@ -4,3 +4,8 @@
 .image-manager-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.image-primary-button{padding:6px 9px;white-space:nowrap;color:var(--green);border-color:#b8cbbd}
 
 .password-field{display:flex;gap:8px;align-items:stretch}.password-field input{flex:1;min-width:0}.password-field button{min-width:72px}
+
+.admin-brand{display:inline-flex;align-items:center;margin:0 0 12px;max-width:210px}
+.admin-brand img{display:block;width:100%;max-width:190px;height:auto;max-height:72px;object-fit:contain;object-position:left center}
+.payment-paid-toggle{display:inline-flex!important;align-items:center;gap:7px;white-space:nowrap;margin:0 0 7px;font-size:12px}
+.payment-paid-toggle input[type="checkbox"]{width:16px!important;height:16px;min-width:16px;margin:0;accent-color:var(--green)}
