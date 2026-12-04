@@ -224,6 +224,14 @@
     el("signedInAs").textContent = "Signed in as " + session.user.email;
     await loadDashboard();
   }
+  el("togglePassword").addEventListener("click", () => {
+    const password = el("password");
+    const showing = password.type === "password";
+    password.type = showing ? "text" : "password";
+    el("togglePassword").textContent = showing ? "Hide" : "Show";
+    el("togglePassword").setAttribute("aria-label", showing ? "Hide password" : "Show password");
+    el("togglePassword").setAttribute("aria-pressed", showing ? "true" : "false");
+  });
   loginForm.addEventListener("submit", async event => {
     event.preventDefault(); loginBtn.disabled = true; loginBtn.textContent = "Signing in…";
     const {data,error} = await db.auth.signInWithPassword({
