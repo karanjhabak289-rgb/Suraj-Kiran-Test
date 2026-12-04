@@ -41,11 +41,15 @@
     else{
       const count=(reviews||[]).length,avg=count?reviews.reduce((s,r)=>s+Number(r.rating),0)/count:0;
       summary.innerHTML=count?`<div class="sk-review-score"><strong>${avg.toFixed(1)}</strong><span class="sk-stars" aria-label="${avg.toFixed(1)} out of 5 stars">${stars(Math.round(avg))}</span><span>${count} verified ${count===1?"review":"reviews"}</span></div>`:'<p class="sk-no-reviews">No customer reviews yet. Be the first verified buyer to share your experience.</p>';
-      list.innerHTML=(reviews||[]).map(r=>{
+      list.innerHTML=(await Promise.all((reviews||[]).map(async r=>{
         const name=String(r.reviewer_name||"Customer").trim().split(/\s+/)[0]||"Customer";
-        const photos=(r.photo_paths||[]).map(path=>{const url=db.storage.from("review-photos").getPublicUrl(path).data.publicUrl;return `<button type="button" class="sk-review-photo" data-review-photo="${esc(url)}" aria-label="Enlarge customer photo"><img src="${esc(url)}" alt="Customer-submitted tea photo" loading="lazy"></button>`;}).join("");
+        const photoUrls=await Promise.all((r.photo_paths||[]).map(async path=>{
+          const {data,error}=await db.storage.from("review-photos").createSignedUrl(path,3600);
+          return error?null:data?.signedUrl||null;
+        }));
+        const photos=photoUrls.filter(Boolean).map(url=>`<button type="button" class="sk-review-photo" data-review-photo="${esc(url)}" aria-label="Enlarge customer photo"><img src="${esc(url)}" alt="Customer-submitted tea photo" loading="lazy"></button>`).join("");
         return `<article class="sk-review-card"><div class="sk-review-card-top"><strong>${esc(name)}</strong><span class="sk-stars" aria-label="${r.rating} out of 5 stars">${stars(r.rating)}</span></div><p>${esc(r.review_text).replace(/\n/g,"<br>")}</p>${photos?'<div class="sk-review-photos">'+photos+'</div>':""}<span class="small muted">${date(r.created_at)} · Verified purchase</span></article>`;
-      }).join("");
+      }))).join("");
     }
 
     async function loadEligibility(user){
