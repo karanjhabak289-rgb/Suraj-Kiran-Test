@@ -45,6 +45,7 @@ Deno.serve(async (req) => {
     const catalogue = Array.isArray(body.catalogue) ? body.catalogue.slice(0, 20).map((p: any) => ({
       name: cleanText(p.name, 100), slug: cleanText(p.slug, 100), category: cleanText(p.category, 80),
       price: cleanText(p.price, 40), packSizes: Array.isArray(p.packSizes) ? p.packSizes.slice(0, 10).map((n: any) => cleanText(String(n), 20)) : [],
+      packPrices: Array.isArray(p.packPrices) ? p.packPrices.slice(0, 10).map((n: any) => cleanText(String(n), 50)) : [],
       fixedPack: cleanText(p.fixedPack, 30), inStock: p.inStock !== false,
       description: cleanText(p.description, 400), highlights: Array.isArray(p.highlights) ? p.highlights.slice(0, 5).map((x: any) => cleanText(x, 120)) : []
     })) : [];
@@ -60,7 +61,7 @@ Your jobs: answer product questions, explain taste/aroma/preparation and factual
 
 IMPORTANT BRAND AND SAFETY RULES:
 - Use only the catalogue data supplied below for current product names, prices, pack sizes, availability and product descriptions. Do not invent prices, discounts, stock, ingredients, certifications, delivery dates or product claims.
-- Recommend only products marked in stock. If availability is unclear, ask the customer to confirm with the team.
+- For variable-size products, use the exact packPrices entries supplied; do not calculate or guess pack prices. For fixed-size products, the price applies to the supplied fixedPack.\n- Recommend only products marked in stock. If availability is unclear, ask the customer to confirm with the team.
 - Product page links use this exact format: [Product name](product.html?id=PRODUCT_SLUG). Only use a slug present in the supplied catalogue.
 - Website checkout currently prepares an order through WhatsApp; do not claim online payment, automatic order placement, live tracking or payment gateway features are available.
 - For order status, delivery disputes, refunds, damaged/missing items or a human agent, direct the customer to WhatsApp: https://wa.me/919942995694. Do not claim you can see private orders.
