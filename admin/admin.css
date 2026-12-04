@@ -9,3 +9,7 @@
 .admin-brand img{display:block;width:100%;max-width:190px;height:auto;max-height:72px;object-fit:contain;object-position:left center}
 .payment-paid-toggle{display:inline-flex!important;align-items:center;gap:7px;white-space:nowrap;margin:0 0 7px;font-size:12px}
 .payment-paid-toggle input[type="checkbox"]{width:16px!important;height:16px;min-width:16px;margin:0;accent-color:var(--green)}
+
+.payment-cell{min-width:175px}
+.payment-action{display:flex;align-items:center;justify-content:flex-start;gap:7px;white-space:nowrap;margin:0 0 7px;font-size:12px;font-weight:700;color:var(--green)}
+.payment-action input[type="checkbox"]{appearance:auto;display:inline-block;width:16px!important;min-width:16px;height:16px;margin:0;padding:0;accent-color:var(--green);flex:0 0 16px}
