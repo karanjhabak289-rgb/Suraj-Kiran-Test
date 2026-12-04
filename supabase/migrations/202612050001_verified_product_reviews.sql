@@ -135,16 +135,27 @@ REVOKE ALL ON FUNCTION public.submit_verified_product_review(uuid,integer,text,t
 GRANT EXECUTE ON FUNCTION public.submit_verified_product_review(uuid,integer,text,text[]) TO authenticated;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('review-photos','review-photos',TRUE,5242880,ARRAY['image/jpeg','image/png','image/webp'])
+VALUES ('review-photos','review-photos',FALSE,5242880,ARRAY['image/jpeg','image/png','image/webp'])
 ON CONFLICT (id) DO UPDATE SET
-  public = EXCLUDED.public,
+  public = FALSE,
   file_size_limit = EXCLUDED.file_size_limit,
   allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS "Public can view review photos" ON storage.objects;
-CREATE POLICY "Public can view review photos"
+DROP POLICY IF EXISTS "Approved review photos are visible" ON storage.objects;
+CREATE POLICY "Approved review photos are visible"
   ON storage.objects FOR SELECT TO anon, authenticated
-  USING (bucket_id = 'review-photos');
+  USING (
+    bucket_id = 'review-photos'
+    AND (
+      EXISTS (
+        SELECT 1 FROM public.product_reviews pr
+        WHERE pr.moderation_status = 'approved'
+          AND name = ANY(pr.photo_paths)
+      )
+      OR (auth.role() = 'authenticated' AND public.is_admin())
+    )
+  );
 
 DROP POLICY IF EXISTS "Verified buyers upload review photos" ON storage.objects;
 CREATE POLICY "Verified buyers upload review photos"
