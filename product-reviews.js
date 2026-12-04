@@ -70,10 +70,24 @@
       e.preventDefault();const btn=$("skReviewSubmit"),files=[...$("skReviewPhotos").files],itemId=itemSelect.value;
       if(files.length>3||files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>5*1024*1024)){eligibility.textContent="Choose up to 3 JPG, PNG or WebP photos, each no larger than 5 MB.";return;}
       btn.disabled=true;btn.textContent="Submitting…";const paths=[];
-      for(const file of files){const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg",path=itemId+"/"+crypto.randomUUID()+"."+ext;const {error}=await db.storage.from("review-photos").upload(path,file,{contentType:file.type,upsert:false});if(error){eligibility.textContent="Photo upload failed: "+error.message;btn.disabled=false;btn.textContent="Submit review";return;}paths.push(path);}
+      for(const file of files){
+        const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+        const path=itemId+"/"+crypto.randomUUID()+"."+ext;
+        const {error}=await db.storage.from("review-photos").upload(path,file,{contentType:file.type,upsert:false});
+        if(error){
+          if(paths.length)await db.storage.from("review-photos").remove(paths);
+          eligibility.textContent="Photo upload failed: "+error.message;
+          btn.disabled=false;btn.textContent="Submit review";return;
+        }
+        paths.push(path);
+      }
       const {error}=await db.rpc("submit_verified_product_review",{p_order_item_id:itemId,p_rating:Number($("skReviewRating").value),p_review_text:$("skReviewText").value.trim(),p_photo_paths:paths});
       btn.disabled=false;btn.textContent="Submit review";
-      if(error){eligibility.textContent="We could not submit your review: "+error.message;return;}
+      if(error){
+        if(paths.length)await db.storage.from("review-photos").remove(paths);
+        eligibility.textContent="We could not submit your review: "+error.message;
+        return;
+      }
       form.reset();form.hidden=true;eligibility.textContent="Thank you! Your review has been received and will appear after our team checks it.";
     });
     $("skReviewSignOut").addEventListener("click",async()=>{await db.auth.signOut();composer.hidden=true;auth.hidden=false;authMessage.textContent="You have signed out.";});
