@@ -218,21 +218,22 @@
     const status=el("reviewsStatus"),host=el("reviewsList");
     if(!status||!host)return;
     status.textContent="Loading customer reviews…";
-    const {data,error}=await db.from("product_reviews")
-      .select("id,product_id,order_id,reviewer_name,reviewer_email,rating,review_text,photo_paths,moderation_status,created_at")
-      .order("created_at",{ascending:false}).limit(200);
+    const {data,error}=await db.rpc("admin_list_product_reviews");
     if(error){status.textContent="Reviews could not be loaded. Apply the review and admin moderation migrations first. "+error.message;host.innerHTML="";return;}
     const rows=data||[];
     status.textContent=rows.length+" review(s) · "+rows.filter(r=>r.moderation_status==="pending").length+" awaiting approval";
-    host.innerHTML=rows.length?rows.map(r=>{
+    host.innerHTML=rows.length?(await Promise.all(rows.map(async r=>{
       const product=productsCache.find(p=>p.id===r.product_id);
-      const photos=(r.photo_paths||[]).map(path=>{
-        const url=db.storage.from("review-photos").getPublicUrl(path).data.publicUrl;
-        return '<div class="review-admin-photo"><a href="'+esc(url)+'" target="_blank" rel="noopener"><img src="'+esc(url)+'" alt="Customer review upload"></a><button type="button" class="secondary review-remove-photo" data-review-photo-remove="'+esc(r.id)+'" data-photo-path="'+esc(path)+'">Remove photo</button></div>';
-      }).join("");
+      const photoCards=await Promise.all((r.photo_paths||[]).map(async path=>{
+        const {data:photo,error:photoError}=await db.storage.from("review-photos").createSignedUrl(path,3600);
+        if(photoError||!photo?.signedUrl)return "";
+        const url=esc(photo.signedUrl);
+        return '<div class="review-admin-photo"><a href="'+url+'" target="_blank" rel="noopener"><img src="'+url+'" alt="Customer review upload"></a><button type="button" class="secondary review-remove-photo" data-review-photo-remove="'+esc(r.id)+'" data-photo-path="'+esc(path)+'">Remove photo</button></div>';
+      }));
+      const photos=photoCards.join("");
       const statusClass=r.moderation_status==="approved"?"good":r.moderation_status==="rejected"?"off":"";
       return '<article class="review-admin-card"><div class="review-admin-top"><div><strong>'+esc(product?.name||"Product")+'</strong><div class="review-admin-meta">'+esc(r.reviewer_name)+' · '+esc(r.reviewer_email)+' · '+date(r.created_at)+'</div></div><span class="pill '+statusClass+'">'+esc(r.moderation_status)+'</span></div><div class="review-admin-stars">'+("★".repeat(Number(r.rating)||0))+("☆".repeat(5-(Number(r.rating)||0)))+'</div><p>'+esc(r.review_text)+'</p>'+(photos?'<div class="review-admin-photos">'+photos+'</div>':'<p class="stock-help">No customer photos attached.</p>')+'<div class="review-admin-actions">'+(r.moderation_status!=="approved"?'<button type="button" data-review-status="approved" data-review-id="'+esc(r.id)+'">Approve review</button>':'')+(r.moderation_status!=="rejected"?'<button type="button" class="secondary" data-review-status="rejected" data-review-id="'+esc(r.id)+'">Reject review</button>':'')+'<button type="button" class="danger-button" data-review-delete="'+esc(r.id)+'">Delete review</button></div></article>';
-    }).join(""):'<div class="panel"><p>No customer reviews have been submitted yet.</p></div>';
+    }))).join(""):'<div class="panel"><p>No customer reviews have been submitted yet.</p></div>';
   }
 
   el("reviewsList")?.addEventListener("click",async event=>{
