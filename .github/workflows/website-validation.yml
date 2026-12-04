@@ -51,4 +51,5 @@ jobs:
           test -f supabase/functions/suraj-ai/index.ts
           test -f supabase/migrations/202612040008_guest_checkout.sql
           test -f supabase/migrations/202612050001_verified_product_reviews.sql
+          test -f supabase/migrations/202612050002_admin_review_moderation.sql
           test -f product-reviews.js
