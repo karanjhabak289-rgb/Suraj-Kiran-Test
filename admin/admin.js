@@ -9,7 +9,7 @@
     loginBtn.disabled = true;
     return;
   }
-  const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
+  const db = window.supabase.createClient(cfg.url, cfg.publishableKey, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } });
   const esc = v => String(v ?? "—").replace(/[&<>"']/g, c => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   }[c]));
