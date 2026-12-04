@@ -901,6 +901,8 @@ function ensureCheckout(hasItems) {
       localStorage.removeItem(CART_KEY);
       updateCount();
       renderCart();
+      // Keep the checkout wrapper visible so the success message and Order ID can be shown after the cart is cleared.
+      checkout.style.display = "";
       const subtotalElement = document.getElementById("cartSubtotal");
       const codElement = document.getElementById("codCharge");
       const totalElement = document.getElementById("cartTotal");
