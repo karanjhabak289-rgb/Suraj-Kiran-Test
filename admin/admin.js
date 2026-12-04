@@ -65,10 +65,15 @@
   function renderSizePhotoFields(existing={}) {
     const host=el("sizePhotoFields");
     const sizes=parsedPackSizes();
-    host.innerHTML=sizes.map(grams=>'<div class="size-photo-field"><label for="sizePhoto-'+grams+'">'+grams+'g pack photo</label><input id="sizePhoto-'+grams+'" data-size-photo-grams="'+grams+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="stock-help">'+(imageList(existing[String(grams)]).length?imageList(existing[String(grams)]).length+' saved image(s)':'No pack-specific image saved')+'</span></div>').join("");
+    const fixedGrams=Number(el("productGrams").value||el("productWeight").value);
+    const photoGrams=sizes.length?sizes:(Number.isInteger(fixedGrams)&&fixedGrams>0?[fixedGrams]:[]);
+    host.innerHTML=photoGrams.map(grams=>'<div class="size-photo-field"><label for="sizePhoto-'+grams+'">'+(sizes.length?grams+'g pack photo':'Fixed pack photo ('+grams+'g)')+'</label><input id="sizePhoto-'+grams+'" data-size-photo-grams="'+grams+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="stock-help">'+(imageList(existing[String(grams)]).length?imageList(existing[String(grams)]).length+' saved image(s)':'No pack-specific image saved')+'</span></div>').join("");
     updateSizePricePreview();
   }
-  el("productSizes").addEventListener("input",()=>renderSizePhotoFields(productsCache.find(p=>String(p.id)===String(el("productId").value))?.size_images||{}));
+  const currentSizeImages=()=>productsCache.find(p=>String(p.id)===String(el("productId").value))?.size_images||{};
+  el("productSizes").addEventListener("input",()=>renderSizePhotoFields(currentSizeImages()));
+  el("productGrams").addEventListener("input",()=>{if(!parsedPackSizes().length)renderSizePhotoFields(currentSizeImages());});
+  el("productWeight").addEventListener("input",()=>{if(!parsedPackSizes().length)renderSizePhotoFields(currentSizeImages());});
   el("productPrice").addEventListener("input",updateSizePricePreview);
   el("productPriceBasis").addEventListener("input",updateSizePricePreview);
 
