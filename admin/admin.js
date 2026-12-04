@@ -29,6 +29,8 @@
   }
   function resetProductForm() {
     el("productForm").reset();
+    el("productImageManager").hidden = true;
+    el("productImageList").innerHTML = "";
     el("productPhotoFiles").value = "";
     ["250","500","1000"].forEach(g => { const input=el("productPhoto"+g); if(input) input.value=""; });
     el("productId").value = "";
@@ -50,6 +52,66 @@
       productsCache.map(p => '<option value="'+esc(p.id)+'">'+esc(p.name)+' (stock: '+esc(p.stock_quantity)+')</option>').join("");
     if (productsCache.some(p => p.id === previous)) stockSelect.value = previous;
   }
+
+  function imageList(value) {
+    if (Array.isArray(value)) return value.filter(v => typeof v === "string" && v.trim());
+    return typeof value === "string" && value.trim() ? [value] : [];
+  }
+  function renderImageManager(product) {
+    const manager=el("productImageManager"), list=el("productImageList");
+    if(!manager||!list||!product)return;
+    const general=imageList(product.images);
+    if(!general.length&&product.image_url)general.push(product.image_url);
+    const sizeImages=product.size_images&&typeof product.size_images==="object"?product.size_images:{};
+    const cards=[];
+    general.forEach((url,index)=>cards.push({url,type:"gallery",index,label:"General gallery"}));
+    Object.entries(sizeImages).forEach(([grams,value])=>imageList(value).forEach((url,index)=>cards.push({url,type:"size",grams,index,label:grams+"g pack"})));
+    manager.hidden=false;
+    list.innerHTML=cards.length?cards.map(item=>'<article class="image-manager-card"><img src="'+esc(item.url)+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+'</span><button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></article>').join(""):'<p class="stock-help">No saved product images yet.</p>';
+  }
+  function imageObjectPath(url) {
+    const marker="/storage/v1/object/public/product-images/",at=String(url||"").indexOf(marker);
+    if(at<0)return null;
+    try{return decodeURIComponent(String(url).slice(at+marker.length).split("?")[0]);}catch{return null;}
+  }
+  function productImageRefs(product) {
+    const refs=[...imageList(product.images),...imageList(product.image_url)];
+    Object.values(product.size_images&&typeof product.size_images==="object"?product.size_images:{}).forEach(value=>refs.push(...imageList(value)));
+    return refs;
+  }
+  el("productImageManager").addEventListener("click",async event=>{
+    const button=event.target.closest("[data-remove-image-type]");
+    if(!button)return;
+    const product=productsCache.find(item=>String(item.id)===String(el("productId").value));
+    if(!product)return;
+    const type=button.dataset.removeImageType,index=Number(button.dataset.imageIndex),grams=button.dataset.imageGrams;
+    const nextImages=imageList(product.images);
+    if(!nextImages.length&&product.image_url)nextImages.push(product.image_url);
+    const nextSizeImages={...(product.size_images&&typeof product.size_images==="object"?product.size_images:{})};
+    let removedUrl=null;
+    if(type==="gallery"){if(!Number.isInteger(index)||!nextImages[index])return;removedUrl=nextImages.splice(index,1)[0];}
+    else if(type==="size"&&grams){const values=imageList(nextSizeImages[grams]);if(!Number.isInteger(index)||!values[index])return;removedUrl=values.splice(index,1)[0];if(values.length)nextSizeImages[grams]=values;else delete nextSizeImages[grams];}
+    else return;
+    if(!window.confirm("Remove this image from "+product.name+"?"))return;
+    button.disabled=true;productMessage("Removing image…");
+    const {error}=await db.from("products").update({images:nextImages,image_url:nextImages[0]||null,size_images:nextSizeImages}).eq("id",product.id);
+    if(error){button.disabled=false;productMessage("Image was not removed: "+error.message);return;}
+    product.images=nextImages;product.image_url=nextImages[0]||null;product.size_images=nextSizeImages;
+    renderImageManager(product);
+    let message="Image removed from this product.";
+    if(!productImageRefs(product).includes(removedUrl)){
+      const {data:others,error:lookupError}=await db.from("products").select("images,image_url,size_images").neq("id",product.id);
+      const usedElsewhere=!lookupError&&(others||[]).some(row=>productImageRefs(row).includes(removedUrl));
+      const objectPath=imageObjectPath(removedUrl);
+      if(!lookupError&&!usedElsewhere&&objectPath){
+        const {error:deleteError}=await db.storage.from("product-images").remove([objectPath]);
+        if(deleteError)message+=" Storage cleanup failed: "+deleteError.message;
+        else message+=" Unused storage file deleted.";
+      }
+    }
+    productMessage(message,true);
+  });
+
   async function loadDashboard() {
     el("dataStatus").textContent = "Loading secure dashboard data…";
     el("ordersError").hidden = true; el("productsError").hidden = true;
@@ -146,6 +208,7 @@
     el("productShort").value=p.short_description||"";
     el("productDescription").value=p.description||"";
     el("productHighlights").value=Array.isArray(p.highlights)?p.highlights.join("\n"):"";
+    renderImageManager(p);
     el("productActive").checked=!!p.is_active; el("productInStock").checked=p.in_stock!==false;
     el("saveProductButton").textContent="Update product"; el("cancelEditButton").hidden=false;
     productMessage("Editing "+p.name); el("productName").focus();
