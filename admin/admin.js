@@ -214,6 +214,65 @@
     const errors = [all.error,pending.error,processing.error,delivered.error,orders.error,products.error].filter(Boolean);
     el("dataStatus").textContent = errors.length ? "Some records could not be loaded. Check the displayed errors." : "Dashboard data loaded successfully.";
   }
+  async function loadReviewModeration() {
+    const status=el("reviewsStatus"),host=el("reviewsList");
+    if(!status||!host)return;
+    status.textContent="Loading customer reviews…";
+    const {data,error}=await db.from("product_reviews")
+      .select("id,product_id,order_id,reviewer_name,reviewer_email,rating,review_text,photo_paths,moderation_status,created_at")
+      .order("created_at",{ascending:false}).limit(200);
+    if(error){status.textContent="Reviews could not be loaded. Apply the review and admin moderation migrations first. "+error.message;host.innerHTML="";return;}
+    const rows=data||[];
+    status.textContent=rows.length+" review(s) · "+rows.filter(r=>r.moderation_status==="pending").length+" awaiting approval";
+    host.innerHTML=rows.length?rows.map(r=>{
+      const product=productsCache.find(p=>p.id===r.product_id);
+      const photos=(r.photo_paths||[]).map(path=>{
+        const url=db.storage.from("review-photos").getPublicUrl(path).data.publicUrl;
+        return '<div class="review-admin-photo"><a href="'+esc(url)+'" target="_blank" rel="noopener"><img src="'+esc(url)+'" alt="Customer review upload"></a><button type="button" class="secondary review-remove-photo" data-review-photo-remove="'+esc(r.id)+'" data-photo-path="'+esc(path)+'">Remove photo</button></div>';
+      }).join("");
+      const statusClass=r.moderation_status==="approved"?"good":r.moderation_status==="rejected"?"off":"";
+      return '<article class="review-admin-card"><div class="review-admin-top"><div><strong>'+esc(product?.name||"Product")+'</strong><div class="review-admin-meta">'+esc(r.reviewer_name)+' · '+esc(r.reviewer_email)+' · '+date(r.created_at)+'</div></div><span class="pill '+statusClass+'">'+esc(r.moderation_status)+'</span></div><div class="review-admin-stars">'+("★".repeat(Number(r.rating)||0))+("☆".repeat(5-(Number(r.rating)||0)))+'</div><p>'+esc(r.review_text)+'</p>'+(photos?'<div class="review-admin-photos">'+photos+'</div>':'<p class="stock-help">No customer photos attached.</p>')+'<div class="review-admin-actions">'+(r.moderation_status!=="approved"?'<button type="button" data-review-status="approved" data-review-id="'+esc(r.id)+'">Approve review</button>':'')+(r.moderation_status!=="rejected"?'<button type="button" class="secondary" data-review-status="rejected" data-review-id="'+esc(r.id)+'">Reject review</button>':'')+'<button type="button" class="danger-button" data-review-delete="'+esc(r.id)+'">Delete review</button></div></article>';
+    }).join(""):'<div class="panel"><p>No customer reviews have been submitted yet.</p></div>';
+  }
+
+  el("reviewsList")?.addEventListener("click",async event=>{
+    const statusButton=event.target.closest("[data-review-status]");
+    const photoButton=event.target.closest("[data-review-photo-remove]");
+    const deleteButton=event.target.closest("[data-review-delete]");
+    if(statusButton){
+      const id=statusButton.dataset.reviewId,next=statusButton.dataset.reviewStatus;
+      if(!window.confirm((next==="approved"?"Approve":"Reject")+" this customer review?"))return;
+      statusButton.disabled=true;el("reviewsStatus").textContent="Updating review…";
+      const {error}=await db.rpc("admin_set_product_review_status",{p_review_id:id,p_status:next});
+      if(error){statusButton.disabled=false;el("reviewsStatus").textContent="Review status was not changed: "+error.message;return;}
+      await loadReviewModeration();return;
+    }
+    if(photoButton){
+      const id=photoButton.dataset.reviewPhotoRemove,path=photoButton.dataset.photoPath;
+      if(!window.confirm("Permanently remove this customer-uploaded photo from the review?"))return;
+      photoButton.disabled=true;el("reviewsStatus").textContent="Removing review photo…";
+      const {error:refError}=await db.rpc("admin_remove_review_photo",{p_review_id:id,p_photo_path:path});
+      if(refError){photoButton.disabled=false;el("reviewsStatus").textContent="Photo reference was not removed: "+refError.message;return;}
+      const {error:storageError}=await db.storage.from("review-photos").remove([path]);
+      await loadReviewModeration();
+      if(storageError)el("reviewsStatus").textContent+=" · Photo reference removed, but storage cleanup failed: "+storageError.message;
+      return;
+    }
+    if(deleteButton){
+      const id=deleteButton.dataset.reviewDelete;
+      if(!window.confirm("Permanently delete this entire review and all its attached photos? This cannot be undone."))return;
+      deleteButton.disabled=true;el("reviewsStatus").textContent="Deleting review…";
+      const {data:paths,error}=await db.rpc("admin_delete_product_review",{p_review_id:id});
+      if(error){deleteButton.disabled=false;el("reviewsStatus").textContent="Review was not deleted: "+error.message;return;}
+      if(paths?.length){
+        const {error:storageError}=await db.storage.from("review-photos").remove(paths);
+        await loadReviewModeration();
+        if(storageError){el("reviewsStatus").textContent+=" · Review deleted, but some storage files may need cleanup: "+storageError.message;return;}
+      }
+      await loadReviewModeration();return;
+    }
+  });
+
   async function verify(session) {
     if (!session?.user) { signedOut(); return; }
     const {data,error} = await db.rpc("is_admin");
@@ -223,6 +282,7 @@
     login.hidden = true; dash.hidden = false;
     el("signedInAs").textContent = "Signed in as " + session.user.email;
     await loadDashboard();
+    await loadReviewModeration();
   }
   el("togglePassword").addEventListener("click", () => {
     const password = el("password");
