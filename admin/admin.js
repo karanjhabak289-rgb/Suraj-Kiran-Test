@@ -57,6 +57,12 @@
     if (Array.isArray(value)) return value.filter(v => typeof v === "string" && v.trim());
     return typeof value === "string" && value.trim() ? [value] : [];
   }
+  function adminPreviewUrl(value) {
+    const url=String(value||"").trim();
+    if(!url)return "";
+    if(/^(https?:|data:|blob:|\/\/|\/)/i.test(url))return url;
+    return "../"+url.replace(/^\.\//,"");
+  }
   function renderImageManager(product) {
     const manager=el("productImageManager"), list=el("productImageList");
     if(!manager||!list||!product)return;
@@ -67,7 +73,7 @@
     general.forEach((url,index)=>cards.push({url,type:"gallery",index,label:"General gallery"}));
     Object.entries(sizeImages).forEach(([grams,value])=>imageList(value).forEach((url,index)=>cards.push({url,type:"size",grams,index,label:grams+"g pack"})));
     manager.hidden=false;
-    list.innerHTML=cards.length?cards.map(item=>'<article class="image-manager-card"><img src="'+esc(item.url)+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+'</span><button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></article>').join(""):'<p class="stock-help">No saved product images yet.</p>';
+    list.innerHTML=cards.length?cards.map(item=>'<article class="image-manager-card"><img src="'+esc(adminPreviewUrl(item.url))+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+'</span><button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></article>').join(""):'<p class="stock-help">No saved product images yet.</p>';
   }
   function imageObjectPath(url) {
     const marker="/storage/v1/object/public/product-images/",at=String(url||"").indexOf(marker);
