@@ -928,14 +928,37 @@ function ensureCheckout(hasItems) {
         alert("We could not save your order: " + error.message);
         return;
       }
+      // Preserve the placed order amounts before clearing the shopping bag.
+      const placedSubtotal = summary.total;
+      const placedCodCharge = COD_CHARGE;
+      const placedTotal = placedSubtotal + placedCodCharge;
+
       localStorage.removeItem(CART_KEY);
       updateCount();
       renderCart();
+
+      // Keep the order summary visible with the amounts from the order just placed.
+      const subtotalElement = document.getElementById("cartSubtotal");
+      const codElement = document.getElementById("codCharge");
+      const totalElement = document.getElementById("cartTotal");
+      if (subtotalElement) subtotalElement.textContent = rupees(placedSubtotal);
+      if (codElement) codElement.textContent = rupees(placedCodCharge);
+      if (totalElement) totalElement.textContent = rupees(placedTotal);
+
+      const cartItemsElement = document.getElementById("cartItems");
+      const summaryElement = document.querySelector(".summary");
+      if (cartItemsElement) cartItemsElement.hidden = true;
+      if (summaryElement) summaryElement.hidden = false;
+
       checkout.style.display = "";
       customerForm.hidden = true;
       authArea.hidden = true;
       orderSuccess.hidden = false;
-      orderSuccess.innerHTML = "<h3>Thank you! Your order has been received.</h3><p>Order reference: <strong>" + escapeHtml(data) + "</strong></p><p>Our team will contact you to confirm availability, delivery and payment.</p><a class='btn btn-primary' href='products.html'>Continue Shopping</a>";
+      orderSuccess.innerHTML =
+        "<h3>Thank you! Your order has been received.</h3>" +
+        "<p>Order reference: <strong>" + escapeHtml(data) + "</strong></p>" +
+        "<p>Our team will contact you to confirm availability and delivery.</p>" +
+        "<a class='btn btn-primary' href='products.html'>Continue Shopping</a>";
     });
 
     db.auth.getSession().then(({data,error}) => {
