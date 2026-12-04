@@ -213,13 +213,18 @@ function imagesOf(product, grams) {
 }
 
 function defaultGrams(product) {
-  return product.sizes
-    ? (product.id === "premium-chai" ? 250 : 1000)
+  return product.sizes?.length
+    ? Number(product.sizes[0])
     : product.grams;
 }
 
 function packLabel(grams) {
-  return grams === 1000 ? "1kg" : grams + "g";
+  const value = Number(grams);
+  if (value >= 1000) {
+    const kg = value / 1000;
+    return (Number.isInteger(kg) ? kg : kg.toFixed(2).replace(/0+$/, "").replace(/\\.$/, "")) + "kg";
+  }
+  return value + "g";
 }
 
 function priceFor(product, grams) {
@@ -256,8 +261,8 @@ function saveCart(cart) {
 function cartGrams(item, product) {
   const grams = Number(item.grams);
 
-  if (product.sizes) {
-    return product.sizes.includes(grams) ? grams : 1000;
+  if (product.sizes?.length) {
+    return product.sizes.includes(grams) ? grams : defaultGrams(product);
   }
 
   return product.grams;
