@@ -24,7 +24,7 @@ CREATE INDEX IF NOT EXISTS product_reviews_product_approved_idx
 
 ALTER TABLE public.product_reviews ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.product_reviews FROM anon, authenticated;
-GRANT SELECT ON public.product_reviews TO anon, authenticated;
+GRANT SELECT (id, product_id, reviewer_name, rating, review_text, photo_paths, created_at) ON public.product_reviews TO anon, authenticated;
 
 DROP POLICY IF EXISTS "Anyone can read approved product reviews" ON public.product_reviews;
 CREATE POLICY "Anyone can read approved product reviews"
