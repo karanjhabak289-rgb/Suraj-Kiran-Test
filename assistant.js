@@ -41,10 +41,11 @@
   function open(){panel.classList.add("open");launcher.setAttribute("aria-expanded","true");input.focus();}
   function shut(){panel.classList.remove("open");launcher.setAttribute("aria-expanded","false");launcher.focus();}
   function catalogue(){
-    return (Array.isArray(window.PRODUCTS)?window.PRODUCTS:[]).map(p=>({
+    return (Array.isArray(window.SURAJ_PRODUCTS)?window.SURAJ_PRODUCTS:[]).map(p=>({
       name:p.name,slug:p.id,category:p.category,
       price:"₹"+Number(p.price||0).toLocaleString("en-IN"),
       packSizes:Array.isArray(p.sizes)?p.sizes.map(g=>g>=1000?(g/1000)+"kg":g+"g"):[],
+      packPrices:Array.isArray(p.sizes)?p.sizes.map(g=>(g>=1000?(g/1000)+"kg":g+"g")+" — ₹"+Number((Number(p.price||0)*g/Number(p.priceBasisGrams||p.grams||1000)).toFixed(2)).toLocaleString("en-IN")):[],
       fixedPack:p.unit||((p.grams||"")+"g"),
       inStock:p.inStock!==false,
       description:p.desc||p.description||"",
