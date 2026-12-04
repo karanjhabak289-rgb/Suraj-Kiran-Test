@@ -240,8 +240,16 @@ function priceFor(product, grams) {
   return Number((product.price * grams / basis).toFixed(2));
 }
 
+function fixedPackGrams(product) {
+  const explicit = Number(product.grams || product.weight_grams || 0);
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const unitMatch = String(product.unit || "").match(/(\\d+(?:\\.\\d+)?)\\s*(kg|g)/i);
+  if (unitMatch) return Number(unitMatch[1]) * (/kg/i.test(unitMatch[2]) ? 1000 : 1);
+  return Number(product.priceBasisGrams || product.price_basis_grams || 100);
+}
+
 function displayPrice(product) {
-  if (!product.sizes?.length) return rupees(product.price) + "/" + (product.unit || packLabel(product.grams));
+  if (!product.sizes?.length) return rupees(product.price) + "/" + packLabel(fixedPackGrams(product));
   const basis = Number(product.priceBasisGrams || product.price_basis_grams || (product.id === "premium-chai" ? 1000 : (product.grams || 100)));
   return rupees(product.price) + "/" + packLabel(basis);
 }
@@ -561,7 +569,7 @@ function renderProductDetails() {
     `
     : `
       <div class="detail-fixed-pack">
-        Pack Size: <strong>${product.unit}</strong>
+        Pack Size: <strong>${packLabel(fixedPackGrams(product))}</strong>
       </div>
     `;
 
