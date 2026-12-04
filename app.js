@@ -556,7 +556,66 @@ function renderProductDetails() {
     return;
   }
 
-  document.title = product.name + " | Suraj Kiran";
+  document.title = product.name + " | Suraj Kiran Tea";
+
+  const productDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
+  const productCanonical = "https://surajkiran.in/product.html?id=" + encodeURIComponent(product.id);
+  const productImage = imagesOf(product, defaultGrams(product))[0] || "Logo.png";
+  const absoluteProductImage = new URL(productImage, "https://surajkiran.in/").href;
+  const productPrice = priceFor(product, defaultGrams(product));
+
+  function setSeoMeta(name, content, property = false) {
+    const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`;
+    let element = document.head.querySelector(selector);
+    if (!element) {
+      element = document.createElement("meta");
+      element.setAttribute(property ? "property" : "name", name);
+      document.head.appendChild(element);
+    }
+    element.setAttribute("content", content);
+  }
+
+  setSeoMeta("description", productDescription);
+  setSeoMeta("robots", "index,follow,max-image-preview:large");
+  setSeoMeta("og:type", "product", true);
+  setSeoMeta("og:site_name", "Suraj Kiran Tea", true);
+  setSeoMeta("og:title", product.name + " | Suraj Kiran Tea", true);
+  setSeoMeta("og:description", productDescription, true);
+  setSeoMeta("og:url", productCanonical, true);
+  setSeoMeta("og:image", absoluteProductImage, true);
+  let canonicalLink = document.head.querySelector('link[rel="canonical"]');
+  if (!canonicalLink) {
+    canonicalLink = document.createElement("link");
+    canonicalLink.rel = "canonical";
+    document.head.appendChild(canonicalLink);
+  }
+  canonicalLink.href = productCanonical;
+
+  let productSchema = document.getElementById("surajProductSchema");
+  if (!productSchema) {
+    productSchema = document.createElement("script");
+    productSchema.id = "surajProductSchema";
+    productSchema.type = "application/ld+json";
+    document.head.appendChild(productSchema);
+  }
+  productSchema.textContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: productDescription,
+    image: [absoluteProductImage],
+    category: product.category,
+    brand: { "@type": "Brand", name: "Suraj Kiran Tea" },
+    offers: {
+      "@type": "Offer",
+      url: productCanonical,
+      priceCurrency: "INR",
+      price: productPrice,
+      availability: product.inStock === false
+        ? "https://schema.org/OutOfStock"
+        : "https://schema.org/InStock"
+    }
+  });
 
   const sizesHtml = product.sizes
     ? `
