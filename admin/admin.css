@@ -13,3 +13,6 @@
 .payment-cell{min-width:175px}
 .payment-action{display:flex;align-items:center;justify-content:flex-start;gap:7px;white-space:nowrap;margin:0 0 7px;font-size:12px;font-weight:700;color:var(--green)}
 .payment-action input[type="checkbox"]{appearance:auto;display:inline-block;width:16px!important;min-width:16px;height:16px;margin:0;padding:0;accent-color:var(--green);flex:0 0 16px}
+
+.paid-check-cell{width:52px;min-width:52px;text-align:center;vertical-align:middle}
+.paid-check-cell input[type="checkbox"]{appearance:auto;width:18px!important;height:18px;margin:0;accent-color:var(--green);cursor:pointer}
