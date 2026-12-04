@@ -896,7 +896,7 @@ function ensureCheckout(hasItems) {
       const {data,error}=await db.rpc("create_customer_order",{p_customer_name:name,p_phone:mobile,p_full_address:address,p_postal_code:pin,p_items:items});
       button.disabled=false;button.textContent="Place Order";
       if(error){alert("We could not save your order: "+error.message);return;}
-      localStorage.removeItem(CART_KEY);updateCount();renderCart();
+      localStorage.removeItem(CART_KEY);updateCount();renderCart();checkout.style.display="";
       customerForm.hidden=true;authArea.hidden=true;orderSuccess.hidden=false;
       orderSuccess.innerHTML="<h3>Thank you! Your order has been received.</h3><p>Order reference: <strong>"+escapeHtml(data)+"</strong></p><p>Our team will contact you to confirm availability, delivery and payment.</p><a class='btn btn-primary' href='products.html'>Continue Shopping</a>";
     });
