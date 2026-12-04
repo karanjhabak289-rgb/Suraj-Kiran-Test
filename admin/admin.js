@@ -166,7 +166,7 @@
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Pending"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Delivered"),
-      db.from("orders").select("id,customer_name,phone,total_amount,order_status,payment_status,created_at").order("created_at",{ascending:false}).limit(10),
+      db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,order_status,payment_status,created_at").order("created_at",{ascending:false}).limit(10),
       db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
     ]);
     el("totalOrders").textContent = all.count ?? "—";
@@ -180,7 +180,7 @@
       el("ordersBody").innerHTML = '<tr><td colspan="6">No orders found yet.</td></tr>';
     } else {
       el("ordersBody").innerHTML = orders.data.map(o =>
-        '<tr><td>'+esc(o.customer_name)+'</td><td>'+esc(o.phone)+'</td><td>'+money(o.total_amount)+'</td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><span class="pill">'+esc(o.payment_status)+'</span></td><td>'+date(o.created_at)+'</td></tr>'
+        '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+money(o.total_amount)+'</td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><span class="pill">'+esc(o.payment_status)+'</span></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td></tr>'
       ).join("");
     }
     if (products.error) {
@@ -226,6 +226,20 @@
   });
   el("refreshButton").addEventListener("click", loadDashboard);
   el("signOutButton").addEventListener("click", async () => { await db.auth.signOut(); signedOut(); });
+  el("ordersBody").addEventListener("click", async event => {
+    const button=event.target.closest("[data-order-details]");
+    if(!button)return;
+    const orderId=button.dataset.orderDetails;
+    const existing=el("order-items-"+orderId);
+    if(existing){existing.remove();button.textContent="View items";return;}
+    button.disabled=true;button.textContent="Loading…";
+    const {data,error}=await db.from("order_items").select("product_name,quantity,unit_price").eq("order_id",orderId).order("created_at",{ascending:true});
+    button.disabled=false;button.textContent="Hide items";
+    const row=document.createElement("tr");row.id="order-items-"+orderId;
+    const cell=document.createElement("td");cell.colSpan=6;
+    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>'<li>'+esc(item.product_name)+' — '+esc(item.quantity)+' × '+money(item.unit_price)+'</li>').join("")+'</ul>':'No item details found.';
+    row.appendChild(cell);button.closest("tr").after(row);
+  });
   el("ordersBody").addEventListener("change", async event => {
     const select = event.target.closest("[data-order-id]");
     if (!select) return;
