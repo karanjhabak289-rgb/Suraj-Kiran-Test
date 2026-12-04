@@ -811,7 +811,7 @@ function renderCart() {
   ensureCheckout(summary.lines.length > 0);
 }
 
-/* CUSTOMER EMAIL VERIFICATION AND COD CHECKOUT */
+/* SIMPLE GUEST CHECKOUT — details are remembered on this device */
 
 function ensureCheckout(hasItems) {
   const cartItems = document.getElementById("cartItems");
@@ -823,155 +823,103 @@ function ensureCheckout(hasItems) {
     checkout.className = "form-card sk-checkout";
     checkout.innerHTML = `
       <h2>Cash on Delivery Checkout</h2>
-      <p>Payment option: Cash on Delivery only. A fixed ₹40 COD charge is added to every order. Online payment is currently unavailable.</p>
-      <div id="skAuthArea">
-        <form id="skEmailForm">
-          <label>Email Address<input id="skCustomerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
-          <button type="submit" class="btn btn-primary full" id="skSendLink">Email me a sign-in link</button>
-        </form>
-        <p id="skAuthMessage" class="small muted" role="status" aria-live="polite"></p>
-      </div>
-      <form id="skCustomerForm" hidden>
-        <p id="skSignedInEmail" class="small muted"></p>
+      <p>Cash on Delivery only. A fixed ₹40 COD charge is added to every order. Online payment is currently unavailable.</p>
+      <form id="skCustomerForm">
         <label>Full Name<input id="customerName" type="text" required maxlength="100" autocomplete="name" placeholder="Your full name"></label>
         <label>Mobile Number<input id="customerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
+        <label>Email Address<input id="customerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
         <label>Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
         <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
+        <label class="small"><input id="saveCustomerDetails" type="checkbox" checked> Save my details on this device for my next order</label>
         <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
-        <button type="button" class="btn btn-ghost full" id="skSignOut" style="margin-top:10px">Use another email</button>
         <p class="small muted">Payment method: Cash on Delivery. Please pay the order amount in cash when it is delivered.</p>
       </form>
       <div id="skOrderSuccess" hidden role="status"></div>
+      <p id="skCheckoutMessage" class="small muted" role="status" aria-live="polite"></p>
     `;
     cartItems.insertAdjacentElement("afterend", checkout);
     const cfg = window.SURAJ_SUPABASE_CONFIG;
+    const message = checkout.querySelector("#skCheckoutMessage");
+    const form = checkout.querySelector("#skCustomerForm");
+    const success = checkout.querySelector("#skOrderSuccess");
+    const savedKey = "surajKiranCustomerDetails";
+    try {
+      const saved = JSON.parse(localStorage.getItem(savedKey) || "null");
+      if (saved && typeof saved === "object") {
+        checkout.querySelector("#customerName").value = saved.name || "";
+        checkout.querySelector("#customerMobile").value = saved.mobile || "";
+        checkout.querySelector("#customerEmail").value = saved.email || "";
+        checkout.querySelector("#customerAddress").value = saved.address || "";
+        checkout.querySelector("#customerPin").value = saved.pin || "";
+      }
+    } catch (_) {}
+
     if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) {
-      checkout.querySelector("#skAuthMessage").textContent = "Secure checkout is temporarily unavailable. Please contact us on WhatsApp.";
-      checkout.querySelector("#skSendLink").disabled = true;
+      message.textContent = "Checkout is temporarily unavailable. Please contact us on WhatsApp.";
+      checkout.querySelector("#skPlaceOrder").disabled = true;
       return;
     }
     const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
-    const authArea = checkout.querySelector("#skAuthArea");
-    const authMessage = checkout.querySelector("#skAuthMessage");
-    const emailForm = checkout.querySelector("#skEmailForm");
-    const customerForm = checkout.querySelector("#skCustomerForm");
-    const orderSuccess = checkout.querySelector("#skOrderSuccess");
 
-    async function showCustomerForm(user) {
-      if (!user?.email) return;
-      authArea.hidden = true;
-      customerForm.hidden = false;
-      checkout.querySelector("#skSignedInEmail").textContent = "Verified: " + user.email;
-      const {data,error} = await db.from("customer_profiles")
-        .select("customer_name,phone,full_address,postal_code")
-        .eq("id",user.id).maybeSingle();
-      if (error) {
-        authMessage.textContent = "We could not load your saved details. Please refresh the page and try again.";
-        return;
-      }
-      if (data) {
-        checkout.querySelector("#customerName").value = data.customer_name || "";
-        checkout.querySelector("#customerMobile").value = data.phone || "";
-        checkout.querySelector("#customerAddress").value = data.full_address || "";
-        checkout.querySelector("#customerPin").value = data.postal_code || "";
-      }
-    }
-
-    emailForm.addEventListener("submit", async event => {
-      event.preventDefault();
-      const email = checkout.querySelector("#skCustomerEmail").value.trim().toLowerCase();
-      const button = checkout.querySelector("#skSendLink");
-      button.disabled = true;
-      authMessage.textContent = "Sending secure sign-in link…";
-      const redirectTo = window.location.href.split("#")[0].split("?")[0];
-      const {error} = await db.auth.signInWithOtp({
-        email,
-        options: {shouldCreateUser:true, emailRedirectTo:redirectTo}
-      });
-      button.disabled = false;
-      if (error) {
-        authMessage.textContent = "Could not send the email: " + error.message;
-        return;
-      }
-      emailForm.hidden = true;
-      authMessage.textContent = "Sign-in link sent. Open the email on this device and click the link. If it is not in your inbox, check Spam.";
-    });
-
-    checkout.querySelector("#skSignOut").addEventListener("click", async () => {
-      await db.auth.signOut();
-      customerForm.hidden = true;
-      authArea.hidden = false;
-      emailForm.hidden = false;
-      emailForm.reset();
-      authMessage.textContent = "Enter the email you want to use.";
-    });
-
-    customerForm.addEventListener("submit", async event => {
+    form.addEventListener("submit", async event => {
       event.preventDefault();
       const summary = cartSummary();
-      if (!summary.lines.length) { alert("Your shopping bag is empty."); return; }
+      if (!summary.lines.length) { message.textContent = "Your shopping bag is empty."; return; }
       const name = checkout.querySelector("#customerName").value.trim();
       const mobile = checkout.querySelector("#customerMobile").value.trim();
+      const email = checkout.querySelector("#customerEmail").value.trim().toLowerCase();
       const address = checkout.querySelector("#customerAddress").value.trim();
       const pin = checkout.querySelector("#customerPin").value.trim();
-      if (!name || !address || !/^[0-9]{10}$/.test(mobile) || !/^[0-9]{6}$/.test(pin)) {
-        alert("Please enter a valid name, 10-digit mobile number, address and 6-digit PIN code.");
+      if (name.length < 2 || !/^[0-9]{10}$/.test(mobile) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || address.length < 8 || !/^[0-9]{6}$/.test(pin)) {
+        message.textContent = "Please check your name, 10-digit mobile, email, full address and 6-digit PIN code.";
         return;
       }
       const button = checkout.querySelector("#skPlaceOrder");
       button.disabled = true;
-      button.textContent = "Saving order…";
+      button.textContent = "Placing order…";
+      message.textContent = "Please wait while we securely save your order.";
       const items = summary.lines.map(line => ({slug:line.product.id, grams:line.grams, quantity:line.qty}));
-      const {data,error} = await db.rpc("create_customer_order", {
-        p_customer_name:name, p_phone:mobile, p_full_address:address,
-        p_postal_code:pin, p_items:items
+      const {data,error} = await db.rpc("create_guest_customer_order", {
+        p_customer_name:name, p_phone:mobile, p_customer_email:email,
+        p_full_address:address, p_postal_code:pin, p_items:items
       });
       button.disabled = false;
       button.textContent = "Place Order";
       if (error) {
-        alert("We could not save your order: " + error.message);
+        message.textContent = "We could not place your order: " + error.message;
         return;
       }
-      // Preserve the placed order amounts before clearing the shopping bag.
+      const shouldSave = checkout.querySelector("#saveCustomerDetails").checked;
+      if (shouldSave) {
+        localStorage.setItem(savedKey, JSON.stringify({name,mobile,email,address,pin}));
+      } else {
+        localStorage.removeItem(savedKey);
+      }
       const placedSubtotal = summary.total;
       const placedCodCharge = COD_CHARGE;
       const placedTotal = placedSubtotal + placedCodCharge;
-
       localStorage.removeItem(CART_KEY);
       updateCount();
       renderCart();
-
-      // Keep the order summary visible with the amounts from the order just placed.
       const subtotalElement = document.getElementById("cartSubtotal");
       const codElement = document.getElementById("codCharge");
       const totalElement = document.getElementById("cartTotal");
       if (subtotalElement) subtotalElement.textContent = rupees(placedSubtotal);
       if (codElement) codElement.textContent = rupees(placedCodCharge);
       if (totalElement) totalElement.textContent = rupees(placedTotal);
-
       const cartItemsElement = document.getElementById("cartItems");
       const summaryElement = document.querySelector(".summary");
       if (cartItemsElement) cartItemsElement.hidden = true;
       if (summaryElement) summaryElement.hidden = false;
-
-      checkout.style.display = "";
-      customerForm.hidden = true;
-      authArea.hidden = true;
-      orderSuccess.hidden = false;
-      orderSuccess.innerHTML =
+      form.hidden = true;
+      success.hidden = false;
+      success.innerHTML =
         "<h3>Thank you! Your order has been received.</h3>" +
-        "<p>Order reference: <strong>" + escapeHtml(data) + "</strong></p>" +
-        "<p>Our team will contact you to confirm availability and delivery.</p>" +
-        "<a class='btn btn-primary' href='my-orders.html'>Track this order</a> " +
+        "<p>Your Order ID: <strong>" + escapeHtml(data) + "</strong></p>" +
+        "<p>We will use the email address you provided for order updates. Keep this Order ID for your records.</p>" +
+        "<a class='btn btn-primary' href='my-orders.html'>Track your order</a> " +
         "<a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
-    });
-
-    db.auth.getSession().then(({data,error}) => {
-      if (error) {
-        authMessage.textContent = "Please request a new sign-in link.";
-        return;
-      }
-      if (data.session?.user) void showCustomerForm(data.session.user);
+      message.textContent = "";
     });
   }
   checkout.style.display = hasItems ? "" : "none";
