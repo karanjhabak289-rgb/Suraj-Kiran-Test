@@ -808,144 +808,103 @@ function renderCart() {
 function ensureCheckout(hasItems) {
   const cartItems = document.getElementById("cartItems");
   if (!cartItems) return;
-
   let checkout = document.getElementById("skCheckout");
-
   if (!checkout) {
     checkout = document.createElement("div");
     checkout.id = "skCheckout";
     checkout.className = "form-card sk-checkout";
-
     checkout.innerHTML = `
-      <h2>Delivery Details</h2>
-
-      <p>
-        Enter your details to prepare your order on WhatsApp.
-      </p>
-
-      <form id="whatsappOrderForm">
-        <label>
-          Full Name
-          <input
-            type="text"
-            id="customerName"
-            required
-            maxlength="100"
-            autocomplete="name"
-            placeholder="Your full name"
-          >
-        </label>
-
-        <label>
-          Mobile Number
-          <input
-            type="tel"
-            id="customerMobile"
-            required
-            pattern="[0-9]{10}"
-            maxlength="10"
-            inputmode="numeric"
-            placeholder="10-digit mobile number"
-          >
-        </label>
-
-        <label>
-          Delivery Address
-          <textarea
-            id="customerAddress"
-            required
-            rows="3"
-            maxlength="500"
-            placeholder="House, street, area, city and state"
-          ></textarea>
-        </label>
-
-        <label>
-          PIN Code
-          <input
-            type="text"
-            id="customerPin"
-            required
-            pattern="[0-9]{6}"
-            maxlength="6"
-            inputmode="numeric"
-            placeholder="6-digit PIN code"
-          >
-        </label>
-
-        <button type="submit" class="btn btn-primary full">
-          Continue to WhatsApp
-        </button>
-
-        <p class="small muted">
-          Your order is not placed automatically.
-          Please review the message and press Send in WhatsApp.
-          Availability, delivery charges and payment will
-          be confirmed by our team.
-        </p>
+      <h2>Secure Checkout</h2>
+      <p>Sign in with your email to use your saved delivery details and place your order.</p>
+      <div id="skAuthArea">
+        <form id="skEmailForm">
+          <label>Email Address<input id="skCustomerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+          <button type="submit" class="btn btn-primary full" id="skSendCode">Send email code</button>
+        </form>
+        <form id="skVerifyForm" hidden>
+          <p class="small muted">Enter the one-time code sent to your email.</p>
+          <label>Email verification code<input id="skEmailCode" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" placeholder="Enter code"></label>
+          <button type="submit" class="btn btn-primary full">Verify email</button>
+        </form>
+        <p id="skAuthMessage" class="small muted" role="status"></p>
+      </div>
+      <form id="skCustomerForm" hidden>
+        <p id="skSignedInEmail" class="small muted"></p>
+        <label>Full Name<input id="customerName" type="text" required maxlength="100" autocomplete="name" placeholder="Your full name"></label>
+        <label>Mobile Number<input id="customerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
+        <label>Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
+        <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
+        <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
+        <button type="button" class="btn btn-ghost full" id="skSignOut" style="margin-top:10px">Use another email</button>
+        <p class="small muted">Your order will be saved securely and will appear in your customer order history and our admin dashboard. Payment and delivery will be confirmed by our team.</p>
       </form>
+      <div id="skOrderSuccess" hidden role="status"></div>
     `;
-
     cartItems.insertAdjacentElement("afterend", checkout);
-
-    checkout.querySelector("#whatsappOrderForm")
-      .addEventListener("submit", placeWhatsAppOrder);
+    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(window.SURAJ_SUPABASE_CONFIG.url, window.SURAJ_SUPABASE_CONFIG.publishableKey));
+    const authArea = checkout.querySelector("#skAuthArea");
+    const authMessage = checkout.querySelector("#skAuthMessage");
+    const emailForm = checkout.querySelector("#skEmailForm");
+    const verifyForm = checkout.querySelector("#skVerifyForm");
+    const customerForm = checkout.querySelector("#skCustomerForm");
+    const orderSuccess = checkout.querySelector("#skOrderSuccess");
+    let pendingEmail = "";
+    async function showCustomerForm(user) {
+      authArea.hidden = true;
+      customerForm.hidden = false;
+      checkout.querySelector("#skSignedInEmail").textContent = "Verified: " + user.email;
+      const {data,error} = await db.from("customer_profiles").select("customer_name,phone,full_address,postal_code").eq("id",user.id).maybeSingle();
+      if (!error && data) {
+        checkout.querySelector("#customerName").value = data.customer_name || "";
+        checkout.querySelector("#customerMobile").value = data.phone || "";
+        checkout.querySelector("#customerAddress").value = data.full_address || "";
+        checkout.querySelector("#customerPin").value = data.postal_code || "";
+      }
+    }
+    emailForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      pendingEmail = checkout.querySelector("#skCustomerEmail").value.trim().toLowerCase();
+      const button=checkout.querySelector("#skSendCode");button.disabled=true;authMessage.textContent="Sending verification email…";
+      const {error}=await db.auth.signInWithOtp({email:pendingEmail,options:{shouldCreateUser:true}});
+      button.disabled=false;
+      if(error){authMessage.textContent="Could not send code: "+error.message;return;}
+      emailForm.hidden=true;verifyForm.hidden=false;authMessage.textContent="Check your inbox (and spam folder) for the one-time code.";
+    });
+    verifyForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const token=checkout.querySelector("#skEmailCode").value.trim();
+      const button=verifyForm.querySelector("button");button.disabled=true;authMessage.textContent="Verifying…";
+      const {data,error}=await db.auth.verifyOtp({email:pendingEmail,token,type:"email"});
+      button.disabled=false;
+      if(error){authMessage.textContent="Verification failed: "+error.message;return;}
+      await showCustomerForm(data.user);
+    });
+    checkout.querySelector("#skSignOut").addEventListener("click",async()=>{
+      await db.auth.signOut();customerForm.hidden=true;authArea.hidden=false;emailForm.hidden=false;verifyForm.hidden=true;authMessage.textContent="Enter the email you want to use.";
+    });
+    customerForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const summary=cartSummary();
+      if(!summary.lines.length){alert("Your shopping bag is empty.");return;}
+      const name=checkout.querySelector("#customerName").value.trim();
+      const mobile=checkout.querySelector("#customerMobile").value.trim();
+      const address=checkout.querySelector("#customerAddress").value.trim();
+      const pin=checkout.querySelector("#customerPin").value.trim();
+      if(!name||!address||!/^[0-9]{10}$/.test(mobile)||!/^[0-9]{6}$/.test(pin)){alert("Please enter valid delivery details.");return;}
+      const button=checkout.querySelector("#skPlaceOrder");button.disabled=true;button.textContent="Saving order…";
+      const items=summary.lines.map(line=>({slug:line.product.id,grams:line.grams,quantity:line.qty}));
+      const {data,error}=await db.rpc("create_customer_order",{p_customer_name:name,p_phone:mobile,p_full_address:address,p_postal_code:pin,p_items:items});
+      button.disabled=false;button.textContent="Place Order";
+      if(error){alert("We could not save your order: "+error.message);return;}
+      localStorage.removeItem(CART_KEY);updateCount();renderCart();
+      customerForm.hidden=true;authArea.hidden=true;orderSuccess.hidden=false;
+      orderSuccess.innerHTML="<h3>Thank you! Your order has been received.</h3><p>Order reference: <strong>"+escapeHtml(data)+"</strong></p><p>Our team will contact you to confirm availability, delivery and payment.</p><a class='btn btn-primary' href='products.html'>Continue Shopping</a>";
+    });
+    db.auth.getSession().then(({data})=>{
+      if(data.session?.user)void showCustomerForm(data.session.user);
+    });
   }
-
   checkout.style.display = hasItems ? "" : "none";
-}
-
-function placeWhatsAppOrder(event) {
-  event.preventDefault();
-
-  const summary = cartSummary();
-
-  if (!summary.lines.length) {
-    alert("Your shopping bag is empty.");
-    return;
-  }
-
-  const name = document.getElementById("customerName").value.trim();
-  const mobile = document.getElementById("customerMobile").value.trim();
-  const address = document.getElementById("customerAddress").value.trim();
-  const pin = document.getElementById("customerPin").value.trim();
-
-  if (!name || !address ||
-      !/^[0-9]{10}$/.test(mobile) ||
-      !/^[0-9]{6}$/.test(pin)) {
-    alert("Please enter valid delivery details.");
-    return;
-  }
-
-  const itemsText = summary.lines.map((line, index) =>
-    (index + 1) + ". " + line.product.name +
-    "\nPack: " + packLabel(line.grams) +
-    "\nQuantity: " + line.qty +
-    "\nPrice: " + rupees(line.subtotal)
-  ).join("\n\n");
-
-  const message = [
-    "Hello Suraj Kiran,",
-    "",
-    "I would like to enquire about placing this order:",
-    "",
-    itemsText,
-    "",
-    "Product Total: " + rupees(summary.total),
-    "",
-    "CUSTOMER DETAILS",
-    "Name: " + name,
-    "Mobile: " + mobile,
-    "Address: " + address,
-    "PIN Code: " + pin,
-    "",
-    "Please confirm availability, delivery charges and payment details."
-  ].join("\n");
-
-  const url = "https://wa.me/" + WHATSAPP_NUMBER +
-    "?text=" + encodeURIComponent(message);
-
-  window.location.href = url;
 }
 
 /* CLICK HANDLERS */
