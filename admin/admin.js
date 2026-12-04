@@ -169,12 +169,13 @@
       db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,created_at").order("created_at",{ascending:false}),
       db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
     ]);
-    // Older databases may not yet have the COD fee column. Retry without it so
-    // existing orders remain visible until the pending SQL migration is applied.
+    // Backward-compatible fallback: the customer checkout migration may not
+    // have been applied yet. Load legacy order columns so the admin can still
+    // see orders and update their delivery status.
     let orders = initialOrders;
-    if (initialOrders.error && /cod_charge.*does not exist/i.test(initialOrders.error.message || "")) {
+    if (initialOrders.error) {
       orders = await db.from("orders")
-        .select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,payment_method,order_status,payment_status,created_at")
+        .select("id,customer_name,phone,full_address,total_amount,order_status,payment_status,created_at")
         .order("created_at",{ascending:false});
     }
     el("totalOrders").textContent = all.count ?? "—";
