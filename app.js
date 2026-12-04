@@ -5,6 +5,7 @@
 
 const WHATSAPP_NUMBER = "919942995694";
 const CART_KEY = "surajKiranCart";
+const COD_CHARGE = 40;
 
 let PRODUCTS = [
   {
@@ -797,7 +798,11 @@ function renderCart() {
   const totalElement = document.getElementById("cartTotal");
 
   if (totalElement) {
-    totalElement.textContent = rupees(summary.total);
+    totalElement.textContent = rupees(summary.total + (summary.lines.length ? COD_CHARGE : 0));
+  const subtotalElement = document.getElementById("cartSubtotal");
+  if (subtotalElement) subtotalElement.textContent = rupees(summary.total);
+  const codElement = document.getElementById("codCharge");
+  if (codElement) codElement.textContent = summary.lines.length ? rupees(COD_CHARGE) : rupees(0);
   }
 
   ensureCheckout(summary.lines.length > 0);
@@ -814,8 +819,8 @@ function ensureCheckout(hasItems) {
     checkout.id = "skCheckout";
     checkout.className = "form-card sk-checkout";
     checkout.innerHTML = `
-      <h2>Secure Checkout</h2>
-      <p>Enter your email and we’ll send you a secure sign-in link. You can use your saved delivery details when you return.</p>
+      <h2>Cash on Delivery Checkout</h2>
+      <p>Payment option: Cash on Delivery only. A fixed ₹40 COD charge is added to every order. Online payment is currently unavailable.</p>
       <div id="skAuthArea">
         <form id="skEmailForm">
           <label>Email Address<input id="skCustomerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
@@ -831,7 +836,7 @@ function ensureCheckout(hasItems) {
         <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
         <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
         <button type="button" class="btn btn-ghost full" id="skSignOut" style="margin-top:10px">Use another email</button>
-        <p class="small muted">Your order will be saved securely. Payment and delivery will be confirmed by our team.</p>
+        <p class="small muted">Payment method: Cash on Delivery. Please pay the order amount in cash when it is delivered.</p>
       </form>
       <div id="skOrderSuccess" hidden role="status"></div>
     `;
