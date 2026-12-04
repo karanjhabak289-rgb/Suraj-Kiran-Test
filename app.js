@@ -709,6 +709,8 @@ function renderProductDetails() {
     </div>
   `;
 
+  if (window.SurajProductReviews?.init) void window.SurajProductReviews.init(product);
+
   const pack = document.getElementById("detailPack");
 
   if (pack) {
