@@ -241,9 +241,9 @@ function priceFor(product, grams) {
 }
 
 function displayPrice(product) {
-  return product.sizes
-    ? rupees(product.price) + "/kg"
-    : rupees(product.price) + "/" + product.unit;
+  if (!product.sizes?.length) return rupees(product.price) + "/" + (product.unit || packLabel(product.grams));
+  const basis = Number(product.priceBasisGrams || product.price_basis_grams || (product.id === "premium-chai" ? 1000 : (product.grams || 100)));
+  return rupees(product.price) + "/" + packLabel(basis);
 }
 
 function productUrl(product) {
