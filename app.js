@@ -958,7 +958,8 @@ function ensureCheckout(hasItems) {
         "<h3>Thank you! Your order has been received.</h3>" +
         "<p>Order reference: <strong>" + escapeHtml(data) + "</strong></p>" +
         "<p>Our team will contact you to confirm availability and delivery.</p>" +
-        "<a class='btn btn-primary' href='products.html'>Continue Shopping</a>";
+        "<a class='btn btn-primary' href='my-orders.html'>Track this order</a> " +
+        "<a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
     });
 
     db.auth.getSession().then(({data,error}) => {
