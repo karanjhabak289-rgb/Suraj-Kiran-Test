@@ -222,7 +222,7 @@ function imagesOf(product, grams) {
 function defaultGrams(product) {
   return product.sizes?.length
     ? Number(product.sizes[0])
-    : product.grams;
+    : fixedPackGrams(product);
 }
 
 function packLabel(grams) {
@@ -653,16 +653,13 @@ function renderProductDetails() {
 
       document.getElementById("detailPrice").textContent = rupees(price);
 
-      if (product.id === "premium-chai") {
-        const galleryColumn = container.querySelector(".detail-gallery-column");
-
-        if (galleryColumn) {
-          galleryColumn.innerHTML = galleryHtml(
-            product,
-            true,
-            Number(pack.value)
-          );
-        }
+      const galleryColumn = container.querySelector(".detail-gallery-column");
+      if (galleryColumn) {
+        galleryColumn.innerHTML = galleryHtml(
+          product,
+          true,
+          Number(pack.value)
+        );
       }
     });
   }
