@@ -292,7 +292,7 @@
       sizes,images,image_url:images[0]||null,size_images:sizeImages,
       short_description:el("productShort").value.trim()||null,
       description:el("productDescription").value.trim()||null,
-      highlights,is_active:el("productActive").checked,in_stock:el("productInStock").checked
+      highlights,is_active:el("productActive").checked,in_stock:stock > 0 && el("productInStock").checked
     };
     if(!payload.name||!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||!Number.isInteger(weight)||weight<1||!Number.isFinite(price)||price<0||!Number.isInteger(priceBasis)||priceBasis<1||!Number.isInteger(stock)||stock<0||sizes.some(n=>!Number.isInteger(n)||n<1)){
       productMessage("Check name, URL ID, weight, price, price reference weight, stock and pack sizes."); return;
