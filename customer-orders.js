@@ -1,0 +1,53 @@
+(() => {
+  const cfg=window.SURAJ_SUPABASE_CONFIG;
+  const byId=id=>document.getElementById(id);
+  const auth=byId("ordersAuth"), content=byId("ordersContent"), message=byId("ordersAuthMessage"), list=byId("ordersList");
+  if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){
+    message.textContent="Order history is temporarily unavailable. Please try again later.";return;
+  }
+  const db=window.SURAJ_DB||(window.SURAJ_DB=window.supabase.createClient(cfg.url,cfg.publishableKey));
+  const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+  const date=v=>v?new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
+  const stages=["Pending","Processing","Dispatched","Delivered"];
+  function statusHtml(status){
+    if(status==="Cancelled")return '<p class="order-cancelled">Order cancelled</p>';
+    const current=Math.max(0,stages.indexOf(status));
+    return '<div class="status-track" aria-label="Order status: '+esc(status)+'">'+stages.map((s,i)=>'<div class="status-step '+(i<current?'done':i===current?'current':'')+'">'+(i<current?'✓ ':'')+s+'</div>').join("")+'</div>';
+  }
+  async function loadOrders(user){
+    auth.hidden=true;content.hidden=false;byId("ordersSignedIn").textContent="Signed in as "+user.email;
+    list.innerHTML='<div class="orders-panel">Loading your orders…</div>';
+    const {data:orders,error}=await db.from("orders")
+      .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,payment_status,order_status,created_at")
+      .eq("customer_id",user.id).order("created_at",{ascending:false});
+    if(error){
+      list.innerHTML='<div class="orders-panel"><strong>We could not load your orders.</strong><p class="orders-message">'+esc(error.message)+'</p><p class="orders-message">The customer order-history database setup may still be pending. Please contact us if you need help.</p></div>';return;
+    }
+    if(!orders?.length){list.innerHTML='<div class="orders-panel"><h2>No orders yet</h2><p>Your placed orders will appear here.</p><a class="btn btn-primary" href="products.html">Explore our teas</a></div>';return;}
+    const cards=await Promise.all(orders.map(async order=>{
+      const {data:items,error:itemError}=await db.from("order_items").select("product_name,quantity,unit_price").eq("order_id",order.id).order("created_at",{ascending:true});
+      const cod=Number(order.cod_charge??40);
+      const total=Number(order.total_amount||0);
+      const subtotal=Math.max(0,total-cod);
+      const itemHtml=itemError?'<p class="orders-message">Item details could not be loaded.</p>':(items||[]).map(item=>'<div class="order-line"><span>'+esc(item.product_name)+' × '+esc(item.quantity)+'</span><strong>'+money(Number(item.unit_price)*Number(item.quantity))+'</strong></div>').join("")||'<p class="orders-message">No item details found.</p>';
+      return '<article class="order-card"><div class="order-head"><div><strong>Order placed</strong><div>'+esc(date(order.created_at))+'</div><div class="order-id">Order ID: '+esc(order.id)+'</div></div><div><div class="order-total">'+money(total)+'</div><div class="order-id">Total paid on delivery</div></div></div>'+statusHtml(order.order_status||"Pending")+'<div class="order-lines"><strong>Items ordered</strong>'+itemHtml+'</div><div class="order-line"><span>Product subtotal</span><span>'+money(subtotal)+'</span></div><div class="order-line"><span>COD charge</span><span>'+money(cod)+'</span></div><div class="order-meta"><span>Payment: '+esc(order.payment_method||"Cash on Delivery")+'</span><span>Payment status: '+esc(order.payment_status||"Pending")+'</span></div><div class="order-address"><strong>Delivery address</strong><br>'+esc(order.customer_name)+' · '+esc(order.phone)+'<br>'+esc(order.full_address)+' · PIN '+esc(order.postal_code)+'</div></article>';
+    }));
+    list.innerHTML=cards.join("");
+  }
+  byId("ordersEmailForm").addEventListener("submit",async event=>{
+    event.preventDefault();const button=byId("ordersSendLink");button.disabled=true;message.textContent="Sending secure sign-in link…";
+    const email=byId("ordersEmail").value.trim().toLowerCase();
+    const redirectTo=window.location.href.split("#")[0].split("?")[0];
+    const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:redirectTo}});
+    button.disabled=false;
+    if(error){message.textContent="Could not send the email: "+error.message;return;}
+    byId("ordersEmailForm").hidden=true;message.textContent="Sign-in link sent. Open your email and click the link on this device. Check Spam if it does not arrive.";
+  });
+  byId("ordersSignOut").addEventListener("click",async()=>{await db.auth.signOut();content.hidden=true;auth.hidden=false;byId("ordersEmailForm").hidden=false;byId("ordersEmailForm").reset();message.textContent="You have signed out.";});
+  db.auth.getSession().then(({data,error})=>{
+    if(error){message.textContent="Please request a new sign-in link.";return;}
+    if(data.session?.user)void loadOrders(data.session.user);
+  });
+  db.auth.onAuthStateChange((_event,session)=>{if(session?.user)void loadOrders(session.user);});
+})();
