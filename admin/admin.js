@@ -32,7 +32,7 @@
     el("productImageManager").hidden = true;
     el("productImageList").innerHTML = "";
     el("productPhotoFiles").value = "";
-    ["250","500","1000"].forEach(g => { const input=el("productPhoto"+g); if(input) input.value=""; });
+    el("sizePhotoFields").innerHTML = "";
     el("productId").value = "";
     el("productActive").checked = true;
     el("productInStock").checked = true;
@@ -52,6 +52,24 @@
       productsCache.map(p => '<option value="'+esc(p.id)+'">'+esc(p.name)+' (stock: '+esc(p.stock_quantity)+')</option>').join("");
     if (productsCache.some(p => p.id === previous)) stockSelect.value = previous;
   }
+
+  function parsedPackSizes() {
+    return [...new Set(el("productSizes").value.split(",").map(v=>Number(v.trim())).filter(v=>Number.isInteger(v)&&v>0))].sort((a,b)=>a-b);
+  }
+  function updateSizePricePreview() {
+    const sizes=parsedPackSizes(), base=Number(el("productPrice").value), host=el("sizePricePreview");
+    if(!sizes.length){host.textContent="No variable pack sizes set. This product will use its fixed pack price.";return;}
+    if(!Number.isFinite(base)||base<0){host.textContent="Enter a valid base price to preview pack prices.";return;}
+    host.innerHTML="<strong>Automatic pack prices (based on ₹"+base.toLocaleString("en-IN")+"/kg):</strong><br>"+sizes.map(g=>g+"g = ₹"+(base*g/1000).toLocaleString("en-IN",{maximumFractionDigits:2})).join(" · ");
+  }
+  function renderSizePhotoFields(existing={}) {
+    const host=el("sizePhotoFields");
+    const sizes=parsedPackSizes();
+    host.innerHTML=sizes.map(grams=>'<div class="size-photo-field"><label for="sizePhoto-'+grams+'">'+grams+'g pack photo</label><input id="sizePhoto-'+grams+'" data-size-photo-grams="'+grams+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="stock-help">'+(imageList(existing[String(grams)]).length?imageList(existing[String(grams)]).length+' saved image(s)':'No pack-specific image saved')+'</span></div>').join("");
+    updateSizePricePreview();
+  }
+  el("productSizes").addEventListener("input",()=>renderSizePhotoFields(productsCache.find(p=>String(p.id)===String(el("productId").value))?.size_images||{}));
+  el("productPrice").addEventListener("input",updateSizePricePreview);
 
   function imageList(value) {
     if (Array.isArray(value)) return value.filter(v => typeof v === "string" && v.trim());
@@ -207,10 +225,11 @@
     el("productPrice").value=p.price??""; el("productStock").value=p.stock_quantity??0;
     el("productUnit").value=p.unit||""; el("productGrams").value=p.grams||"";
     el("productSizes").value=Array.isArray(p.sizes)?p.sizes.join(","):"";
+    renderSizePhotoFields(p.size_images||{});
     el("productImages").value=Array.isArray(p.images)?p.images.join("\n"):(p.image_url||"");
-    ["250","500","1000"].forEach(g => { const input=el("productPhoto"+g); if(input) input.value=""; });
+    el("sizePhotoFields").innerHTML = "";
     el("productPhotoFiles").value="";
-    ["250","500","1000"].forEach(g => { const input=el("productPhoto"+g); if(input) input.value=""; });
+    el("sizePhotoFields").innerHTML = "";
     el("productShort").value=p.short_description||"";
     el("productDescription").value=p.description||"";
     el("productHighlights").value=Array.isArray(p.highlights)?p.highlights.join("\n"):"";
@@ -227,7 +246,7 @@
     let images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const photoFiles=Array.from(el("productPhotoFiles").files || []);
     const sizeImages={...(productsCache.find(p=>p.id===id)?.size_images || {})};
-    const sizePhotoFiles=["250","500","1000"].flatMap(g=>Array.from(el("productPhoto"+g)?.files || []).map(file=>({grams:g,file})));
+    const sizePhotoFiles=Array.from(el("sizePhotoFields").querySelectorAll("[data-size-photo-grams]")).flatMap(input=>Array.from(input.files||[]).map(file=>({grams:input.dataset.sizePhotoGrams,file})));
     const highlights=el("productHighlights").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const weight=Number(el("productWeight").value), price=Number(el("productPrice").value), stock=Number(el("productStock").value);
     const slug=el("productSlug").value.trim().toLowerCase();
