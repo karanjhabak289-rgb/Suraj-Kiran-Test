@@ -17,7 +17,7 @@
     style:"currency",currency:"INR",maximumFractionDigits:2
   }).format(Number(v)||0);
   const date = v => v ? new Date(v).toLocaleDateString("en-IN") : "—";
-  const orderStates = ["Pending","Processing","Dispatched","Delivered","Cancelled"];
+  const orderStates = ["Pending","Processing","Dispatched","Delivered"];
   let productsCache = [];
 
   function signedOut(message = "") {
@@ -188,7 +188,7 @@
       el("ordersBody").innerHTML = '<tr><td colspan="6">No orders found yet.</td></tr>';
     } else {
       el("ordersBody").innerHTML = orders.data.map(o =>
-        '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+money(o.total_amount)+'<br><small>COD fee: '+money(o.cod_charge||40)+'</small></td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><strong>'+esc(o.payment_method||"COD")+'</strong><br><small>'+esc(o.payment_status)+'</small></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td></tr>'
+        '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+money(o.total_amount)+'<br><small>COD fee: '+money(o.cod_charge||40)+'</small></td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td><strong>'+esc(o.payment_method||"COD")+'</strong><br><small>'+esc(o.payment_status)+'</small></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td><td>'+(o.order_status==="Cancelled"?'<span class="pill off">Cancelled</span>':'<button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">Cancel order</button>')+'</td></tr>'
       ).join("");
     }
     if (products.error) {
@@ -235,6 +235,16 @@
   el("refreshButton").addEventListener("click", loadDashboard);
   el("signOutButton").addEventListener("click", async () => { await db.auth.signOut(); signedOut(); });
   el("ordersBody").addEventListener("click", async event => {
+    const cancelButton=event.target.closest("[data-cancel-order]");
+    if(cancelButton){
+      const orderId=cancelButton.dataset.cancelOrder;
+      const message="We’re sorry, but we’re unable to serve your area or delivery address at this time. We apologise for the inconvenience.";
+      if(!window.confirm("Cancel this order? The customer will see the service-area message in My Orders."))return;
+      cancelButton.disabled=true;
+      const {error}=await db.from("orders").update({order_status:"Cancelled",cancellation_message:message}).eq("id",orderId);
+      if(error){cancelButton.disabled=false;alert("Order could not be cancelled: "+error.message);return;}
+      await loadDashboard();return;
+    }
     const button=event.target.closest("[data-order-details]");
     if(!button)return;
     const orderId=button.dataset.orderDetails;
