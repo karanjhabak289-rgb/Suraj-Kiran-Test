@@ -1,0 +1,51 @@
+name: Website validation
+
+on:
+  push:
+    branches:
+      - website-supabase-setup
+  pull_request:
+    branches:
+      - main
+      - website-supabase-setup
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-config:
+    name: JavaScript syntax and site config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate browser JavaScript syntax
+        run: |
+          set -e
+          node --check app.js
+          node --check assistant.js
+          node --check customer-orders.js
+          node --check admin/admin.js
+          node --check admin/config.js
+          node --check supabase-config.js
+
+      - name: Verify custom-domain file
+        run: |
+          test -f CNAME
+          test "$(tr -d '\r\n' < CNAME)" = "surajkiran.in"
+
+      - name: Verify required website entry points
+        run: |
+          test -f index.html
+          test -f products.html
+          test -f cart.html
+          test -f my-orders.html
+          test -f admin/index.html
+          test -f supabase/functions/suraj-ai/index.ts
+          test -f supabase/migrations/202612040008_guest_checkout.sql
