@@ -160,34 +160,4 @@ CREATE POLICY "Verified buyers upload review photos"
     )
   );
 
-DROP POLICY IF EXISTS "Verified buyers update their review photos" ON storage.objects;
-CREATE POLICY "Verified buyers update their review photos"
-  ON storage.objects FOR UPDATE TO authenticated
-  USING (
-    bucket_id = 'review-photos'
-    AND EXISTS (
-      SELECT 1 FROM public.order_items oi JOIN public.orders o ON o.id = oi.order_id
-      WHERE oi.id::text = split_part(name, '/', 1)
-        AND lower(o.customer_email) = lower(auth.jwt() ->> 'email') AND o.order_status = 'Delivered'
-    )
-  )
-  WITH CHECK (
-    bucket_id = 'review-photos'
-    AND EXISTS (
-      SELECT 1 FROM public.order_items oi JOIN public.orders o ON o.id = oi.order_id
-      WHERE oi.id::text = split_part(name, '/', 1)
-        AND lower(o.customer_email) = lower(auth.jwt() ->> 'email') AND o.order_status = 'Delivered'
-    )
-  );
-
-DROP POLICY IF EXISTS "Verified buyers delete their review photos" ON storage.objects;
-CREATE POLICY "Verified buyers delete their review photos"
-  ON storage.objects FOR DELETE TO authenticated
-  USING (
-    bucket_id = 'review-photos'
-    AND EXISTS (
-      SELECT 1 FROM public.order_items oi JOIN public.orders o ON o.id = oi.order_id
-      WHERE oi.id::text = split_part(name, '/', 1)
-        AND lower(o.customer_email) = lower(auth.jwt() ->> 'email') AND o.order_status = 'Delivered'
-    )
-  );
+-- No client-side update/delete policy: submitted photos cannot be silently replaced or removed.
