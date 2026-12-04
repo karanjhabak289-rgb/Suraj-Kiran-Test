@@ -190,33 +190,31 @@ function uniqueImages(values) {
 }
 
 function imagesOf(product, grams) {
+  const primary = product.images?.[0] || product.image || "";
+  const general = product.images || (product.image ? [product.image] : []);
   const sizeSpecific = product.sizeImages?.[String(Number(grams))];
-  if (Array.isArray(sizeSpecific) && sizeSpecific.length) return uniqueImages(sizeSpecific);
-  if (typeof sizeSpecific === "string" && sizeSpecific) return [sizeSpecific];
+
+  if (Array.isArray(sizeSpecific) && sizeSpecific.length) {
+    return uniqueImages([primary, ...sizeSpecific, ...general]);
+  }
+  if (typeof sizeSpecific === "string" && sizeSpecific) {
+    return uniqueImages([primary, sizeSpecific, ...general]);
+  }
 
   if (product.id === "premium-chai") {
     const back = "premium_chai_back.png";
-
+    let packImages;
     if (Number(grams) === 500) {
-      return [
-        "Suraj_Kiran_2x250g.png",
-        back,
-        "suraj_kiran_2x250g_disclaimer.jpg"
-      ];
+      packImages = ["Suraj_Kiran_2x250g.png", back, "suraj_kiran_2x250g_disclaimer.jpg"];
+    } else if (Number(grams) === 1000) {
+      packImages = ["premium_chai_1kg.jpg", back, "premium_chai_1kg_disclaimer.jpg"];
+    } else {
+      packImages = ["premium_chai_front.webp", back];
     }
-
-    if (Number(grams) === 1000) {
-      return [
-        "premium_chai_1kg.jpg",
-        back,
-        "premium_chai_1kg_disclaimer.jpg"
-      ];
-    }
-
-    return ["premium_chai_front.webp", back];
+    return uniqueImages([primary, ...packImages]);
   }
 
-  return uniqueImages(product.images || (product.image ? [product.image] : []));
+  return uniqueImages([primary, ...general]);
 }
 
 function defaultGrams(product) {
