@@ -60,7 +60,7 @@
     event.preventDefault();const button=byId("ordersSendLink");button.disabled=true;message.textContent="Sending secure sign-in link…";
     const email=byId("ordersEmail").value.trim().toLowerCase();
     const redirectTo=window.location.href.split("#")[0].split("?")[0];
-    const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:redirectTo}});
+    const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:redirectTo}});
     button.disabled=false;
     if(error){message.textContent="Could not send the email: "+error.message;return;}
     byId("ordersEmailForm").hidden=true;message.textContent="Sign-in link sent. Open your email and click the link on this device. Check Spam if it does not arrive.";
