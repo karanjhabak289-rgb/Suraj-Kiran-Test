@@ -161,7 +161,7 @@
   async function loadDashboard() {
     el("dataStatus").textContent = "Loading secure dashboard data…";
     el("ordersError").hidden = true; el("productsError").hidden = true;
-    const [all,pending,processing,delivered,orders,products] = await Promise.all([
+    const [all,pending,processing,delivered,initialOrders,products] = await Promise.all([
       db.from("orders").select("id",{count:"exact",head:true}),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Pending"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
@@ -169,6 +169,14 @@
       db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,created_at").order("created_at",{ascending:false}),
       db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
     ]);
+    // Older databases may not yet have the COD fee column. Retry without it so
+    // existing orders remain visible until the pending SQL migration is applied.
+    let orders = initialOrders;
+    if (initialOrders.error && /cod_charge.*does not exist/i.test(initialOrders.error.message || "")) {
+      orders = await db.from("orders")
+        .select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,payment_method,order_status,payment_status,created_at")
+        .order("created_at",{ascending:false});
+    }
     el("totalOrders").textContent = all.count ?? "—";
     el("pendingOrders").textContent = pending.count ?? "—";
     el("processingOrders").textContent = processing.count ?? "—";
