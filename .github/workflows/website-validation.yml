@@ -29,6 +29,7 @@ jobs:
         run: |
           set -e
           node --check app.js
+          node --check product-reviews.js
           node --check assistant.js
           node --check customer-orders.js
           node --check admin/admin.js
@@ -49,3 +50,5 @@ jobs:
           test -f admin/index.html
           test -f supabase/functions/suraj-ai/index.ts
           test -f supabase/migrations/202612040008_guest_checkout.sql
+          test -f supabase/migrations/202612050001_verified_product_reviews.sql
+          test -f product-reviews.js
