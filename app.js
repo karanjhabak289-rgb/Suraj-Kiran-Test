@@ -870,7 +870,7 @@ function ensureCheckout(hasItems) {
       const email = checkout.querySelector("#customerEmail").value.trim().toLowerCase();
       const address = checkout.querySelector("#customerAddress").value.trim();
       const pin = checkout.querySelector("#customerPin").value.trim();
-      if (name.length < 2 || !/^[0-9]{10}$/.test(mobile) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || address.length < 8 || !/^[0-9]{6}$/.test(pin)) {
+      if (name.length < 2 || !/^[0-9]{10}$/.test(mobile) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || address.length < 8 || !/^[0-9]{6}$/.test(pin)) {
         message.textContent = "Please check your name, 10-digit mobile, email, full address and 6-digit PIN code.";
         return;
       }
@@ -916,7 +916,7 @@ function ensureCheckout(hasItems) {
       success.innerHTML =
         "<h3>Thank you! Your order has been received.</h3>" +
         "<p>Your Order ID: <strong>" + escapeHtml(data) + "</strong></p>" +
-        "<p>We will use the email address you provided for order updates. Keep this Order ID for your records.</p>" +
+        "<p>Keep this Order ID for your records. To view or manage this order later, use Ask Suraj and verify this email address.</p>" +
         "<a class='btn btn-primary' href='my-orders.html'>Track your order</a> " +
         "<a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
       message.textContent = "";
