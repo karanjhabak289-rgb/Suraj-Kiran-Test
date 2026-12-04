@@ -19,8 +19,8 @@
     auth.hidden=true;content.hidden=false;byId("ordersSignedIn").textContent="Signed in as "+user.email;
     list.innerHTML='<div class="orders-panel">Loading your orders…</div>';
     const {data:orders,error}=await db.from("orders")
-      .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,payment_status,order_status,cancellation_message,created_at")
-      .eq("customer_id",user.id).order("created_at",{ascending:false});
+      .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,payment_status,order_status,cancellation_message,cancellation_requested_at,created_at")
+      .eq("customer_email",user.email).order("created_at",{ascending:false});
     if(error){
       list.innerHTML='<div class="orders-panel"><strong>We could not load your orders.</strong><p class="orders-message">'+esc(error.message)+'</p><p class="orders-message">The customer order-history database setup may still be pending. Please contact us if you need help.</p></div>';return;
     }
@@ -31,10 +31,31 @@
       const total=Number(order.total_amount||0);
       const subtotal=Math.max(0,total-cod);
       const itemHtml=itemError?'<p class="orders-message">Item details could not be loaded.</p>':(items||[]).map(item=>'<div class="order-line"><span>'+esc(item.product_name)+' × '+esc(item.quantity)+'</span><strong>'+money(Number(item.unit_price)*Number(item.quantity))+'</strong></div>').join("")||'<p class="orders-message">No item details found.</p>';
-      return '<article class="order-card"><div class="order-head"><div><strong>Order placed</strong><div>'+esc(date(order.created_at))+'</div><div class="order-id">Order ID: '+esc(order.id)+'</div></div><div><div class="order-total">'+money(total)+'</div><div class="order-id">Total due on delivery</div></div></div>'+statusHtml(order.order_status||"Pending")+(order.order_status==="Cancelled"?'<div class="orders-panel"><strong>Cancellation message</strong><p>'+esc(order.cancellation_message||"We’re sorry, but we’re unable to serve your area or delivery address at this time. We apologise for the inconvenience.")+'</p></div>':'')+'<div class="order-lines"><strong>Items ordered</strong>'+itemHtml+'</div><div class="order-line"><span>Product subtotal</span><span>'+money(subtotal)+'</span></div><div class="order-line"><span>COD charge</span><span>'+money(cod)+'</span></div><div class="order-meta"><span>Payment: '+esc(order.payment_method||"Cash on Delivery")+'</span><span>Payment status: '+esc(order.payment_status||"Pending")+'</span></div><div class="order-address"><strong>Delivery address</strong><br>'+esc(order.customer_name)+' · '+esc(order.phone)+'<br>'+esc(order.full_address)+' · PIN '+esc(order.postal_code)+'</div></article>';
+      const cancelAction = order.order_status==="Pending"
+        ? '<button class="btn btn-ghost" type="button" data-cancel-order="'+esc(order.id)+'">Cancel order</button>'
+        : order.order_status==="Processing"
+          ? (order.cancellation_requested_at ? '<p class="orders-message">Cancellation request sent. Our team will review it.</p>' : '<button class="btn btn-ghost" type="button" data-cancel-order="'+esc(order.id)+'">Request cancellation</button>')
+          : '';
+      return '<article class="order-card"><div class="order-head"><div><strong>Order placed</strong><div>'+esc(date(order.created_at))+'</div><div class="order-id">Order ID: '+esc(order.id)+'</div></div><div><div class="order-total">'+money(total)+'</div><div class="order-id">Total due on delivery</div></div></div>'+statusHtml(order.order_status||"Pending")+(order.order_status==="Cancelled"?'<div class="orders-panel"><strong>Cancellation message</strong><p>'+esc(order.cancellation_message||"This order was cancelled.")+'</p></div>':'')+(order.cancellation_requested_at?'<p class="orders-message">Cancellation request sent. Our team will review it.</p>':'')+'<div class="order-lines"><strong>Items ordered</strong>'+itemHtml+'</div><div class="order-line"><span>Product subtotal</span><span>'+money(subtotal)+'</span></div><div class="order-line"><span>COD charge</span><span>'+money(cod)+'</span></div><div class="order-meta"><span>Payment: '+esc(order.payment_method||"Cash on Delivery")+'</span><span>Payment status: '+esc(order.payment_status||"Pending")+'</span></div><div class="order-address"><strong>Delivery address</strong><br>'+esc(order.customer_name)+' · '+esc(order.phone)+'<br>'+esc(order.full_address)+' · PIN '+esc(order.postal_code)+'</div>'+cancelAction+'</article>';
     }));
     list.innerHTML=cards.join("");
   }
+  list.addEventListener("click",async event=>{
+    const button=event.target.closest("[data-cancel-order]");
+    if(!button)return;
+    const orderId=button.dataset.cancelOrder;
+    const requestMode=button.textContent.toLowerCase().includes("request");
+    const promptText=requestMode
+      ? "Send a cancellation request for this order?"
+      : "Cancel this pending order?";
+    if(!window.confirm(promptText))return;
+    button.disabled=true;
+    const {data,error}=await db.rpc("request_guest_order_cancellation",{p_order_id:orderId});
+    if(error){button.disabled=false;window.alert("Could not process cancellation: "+error.message);return;}
+    window.alert(data==="Cancelled"?"Your order has been cancelled.":"Your cancellation request has been sent to our team.");
+    const {data:sessionData}=await db.auth.getSession();
+    if(sessionData.session?.user)await loadOrders(sessionData.session.user);
+  });
   byId("ordersEmailForm").addEventListener("submit",async event=>{
     event.preventDefault();const button=byId("ordersSendLink");button.disabled=true;message.textContent="Sending secure sign-in link…";
     const email=byId("ordersEmail").value.trim().toLowerCase();
