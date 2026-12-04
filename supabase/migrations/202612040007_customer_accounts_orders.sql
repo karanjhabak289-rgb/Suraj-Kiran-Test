@@ -192,7 +192,7 @@ BEGIN
 
     IF NOT FOUND OR v_product.is_active IS DISTINCT FROM TRUE
        OR v_product.in_stock IS DISTINCT FROM TRUE
-       OR coalesce(v_product.stock_quantity, 0) <= 0 THEN
+       OR coalesce(v_product.stock_quantity, 0) < v_qty THEN
       RAISE EXCEPTION 'A selected product is unavailable. Please refresh your bag.';
     END IF;
 
