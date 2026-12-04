@@ -502,7 +502,11 @@ function renderProducts() {
   const featured = document.getElementById("featuredProducts");
 
   if (featured) {
-    featured.innerHTML = PRODUCTS.slice(0, 3).map(card).join("");
+    const homeFeaturedOrder = ["premium-chai", "butterfly-pea", "green-tea"];
+    const featuredProducts = homeFeaturedOrder
+      .map(id => PRODUCTS.find(product => product.id === id))
+      .filter(Boolean);
+    featured.innerHTML = featuredProducts.map(card).join("");
   }
 
   const all = document.getElementById("allProducts");
