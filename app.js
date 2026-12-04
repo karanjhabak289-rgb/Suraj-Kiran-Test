@@ -116,6 +116,8 @@ let PRODUCTS = [
   }
 ];
 
+window.SURAJ_PRODUCTS = PRODUCTS;
+
 /* LOAD THE LIVE CATALOGUE FROM SUPABASE; KEEP THE BUILT-IN CATALOGUE AS A SAFE FALLBACK. */
 async function loadProductsFromSupabase() {
   const cfg = window.SURAJ_SUPABASE_CONFIG;
@@ -151,6 +153,7 @@ async function loadProductsFromSupabase() {
       highlights: Array.isArray(row.highlights) ? row.highlights : [],
       inStock: row.in_stock !== false
     }));
+    window.SURAJ_PRODUCTS = PRODUCTS;
   } catch (error) {
     console.warn("Supabase catalogue unavailable; using the built-in catalogue.", error);
   }
