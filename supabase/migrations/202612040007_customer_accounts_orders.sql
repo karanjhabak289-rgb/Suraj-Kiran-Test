@@ -6,7 +6,30 @@ ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS customer_email text,
   ADD COLUMN IF NOT EXISTS postal_code text,
   ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'COD',
-  ADD COLUMN IF NOT EXISTS cod_charge numeric(12,2) NOT NULL DEFAULT 40;
+  ADD COLUMN IF NOT EXISTS cod_charge numeric(12,2) NOT NULL DEFAULT 0;
+
+-- Keep product availability synchronized with inventory. Zero stock always means out of stock.
+CREATE OR REPLACE FUNCTION public.sync_product_availability_from_stock()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $function$
+BEGIN
+  IF coalesce(NEW.stock_quantity, 0) <= 0 THEN
+    NEW.in_stock := false;
+  ELSIF TG_OP = 'INSERT' OR coalesce(OLD.stock_quantity, 0) <= 0 THEN
+    NEW.in_stock := true;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS products_sync_availability_from_stock ON public.products;
+CREATE TRIGGER products_sync_availability_from_stock
+BEFORE INSERT OR UPDATE OF stock_quantity ON public.products
+FOR EACH ROW EXECUTE FUNCTION public.sync_product_availability_from_stock();
+
+UPDATE public.products SET in_stock = false WHERE coalesce(stock_quantity, 0) <= 0;
 
 CREATE TABLE IF NOT EXISTS public.customer_profiles (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -161,14 +184,15 @@ BEGIN
     END IF;
 
     SELECT id, name, price, price_basis_grams, grams, weight_grams,
-           sizes, is_active, in_stock
+           sizes, is_active, in_stock, stock_quantity
       INTO v_product
       FROM public.products
       WHERE slug = v_item->>'slug'
       LIMIT 1;
 
     IF NOT FOUND OR v_product.is_active IS DISTINCT FROM TRUE
-       OR v_product.in_stock IS DISTINCT FROM TRUE THEN
+       OR v_product.in_stock IS DISTINCT FROM TRUE
+       OR coalesce(v_product.stock_quantity, 0) <= 0 THEN
       RAISE EXCEPTION 'A selected product is unavailable. Please refresh your bag.';
     END IF;
 
