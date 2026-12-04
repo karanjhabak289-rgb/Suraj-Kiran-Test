@@ -1,9 +1,7 @@
 (() => {
   if (window.__SURAJ_ASSISTANT_READY__) return;
   window.__SURAJ_ASSISTANT_READY__ = true;
-  const cfg = window.SURAJ_SUPABASE_CONFIG || {};
-  const endpoint = cfg.url ? cfg.url.replace(/\/$/, "") + "/functions/v1/suraj-ai" : "";
-  const messages = [];
+
   const $ = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined)n.textContent=text; return n; };
   const style = document.createElement("style");
   style.textContent = `
@@ -16,9 +14,9 @@
     @media(max-width:560px){.sk-ai-launcher{right:14px;bottom:14px}.sk-ai-panel{right:10px;bottom:76px;width:calc(100vw - 20px);height:min(600px,calc(100vh - 95px))}}
   `;
   document.head.appendChild(style);
-  const launcher=$("button","sk-ai-launcher","Ask Suraj AI ✦"); launcher.type="button"; launcher.setAttribute("aria-expanded","false");
+  const launcher=$("button","sk-ai-launcher","Ask Suraj ✦"); launcher.type="button"; launcher.setAttribute("aria-expanded","false");
   const panel=$("section","sk-ai-panel"); panel.setAttribute("aria-label","Suraj Kiran AI shopping assistant");
-  const head=$("header","sk-ai-head"); const heading=$("div"); heading.append($("strong","","Suraj Kiran Assistant"),$("small","","Tea advice · Product help · Shopping support"));
+  const head=$("header","sk-ai-head"); const heading=$("div"); heading.append($("strong","","Suraj Kiran Tea Assistant"),$("small","","Free product advice · Shopping help"));
   const close=$("button","sk-ai-close","×");close.type="button";close.setAttribute("aria-label","Close assistant");head.append(heading,close);
   const feed=$("div","sk-ai-messages");feed.setAttribute("aria-live","polite");
   const quick=$("div","sk-ai-quick");
@@ -52,24 +50,107 @@
       highlights:Array.isArray(p.highlights)?p.highlights:[]
     }));
   }
-  async function ask(text){
+  function getProducts(){
+    return Array.isArray(window.SURAJ_PRODUCTS) ? window.SURAJ_PRODUCTS : [];
+  }
+  function productPrice(p){
+    try {
+      if(typeof window.displayPrice==="function") return window.displayPrice(p);
+      if(typeof window.priceFor==="function" && typeof window.defaultGrams==="function") return window.priceFor(p,window.defaultGrams(p));
+    } catch(e) {}
+    const grams=Number(p.grams||100);
+    return "₹"+Number(p.price||0).toLocaleString("en-IN")+"/"+(p.unit||grams+"g");
+  }
+  function productLink(p){return "["+p.name+"](product.html?id="+encodeURIComponent(p.id)+")";}
+  function productCardText(p){
+    const sizes=Array.isArray(p.sizes)&&p.sizes.length ? "Pack sizes: "+p.sizes.map(g=>g>=1000?(g/1000)+"kg":g+"g").join(", ")+". " : "";
+    const features=Array.isArray(p.highlights)&&p.highlights.length ? p.highlights.slice(0,3).join("; ") : (p.desc||"");
+    return productLink(p)+" — "+productPrice(p)+". "+sizes+features;
+  }
+  function findProduct(query){
+    const q=query.toLowerCase();
+    const words=[
+      ["premium-chai",["premium chai","premium tea","ctc","milk chai","milk tea","strong chai","regular chai","daily chai","everyday chai"]],
+      ["dhaba-chai",["dhaba chai","dhaba"]],
+      ["green-tea",["green tea"]],
+      ["butterfly-pea",["butterfly pea","blue tea","blue flower","blue colour","blue color"]],
+      ["hibiscus-flower",["hibiscus"]],
+      ["chamomile-flower",["chamomile","camomile"]]
+    ];
+    for(const [id,terms] of words){
+      if(terms.some(term=>q.includes(term))){
+        const p=getProducts().find(x=>x.id===id);
+        if(p)return p;
+      }
+    }
+    return getProducts().find(p=>q.includes(String(p.name||"").toLowerCase()))||null;
+  }
+  function chooseByPreference(q){
+    const ps=getProducts().filter(p=>p.inStock!==false);
+    if(/strong|kadak|milk|doodh|regular|daily|ctc|masala/.test(q)) return ps.find(p=>p.id==="premium-chai");
+    if(/blue|colour|color|flower|floral|lemon|purple/.test(q)) return ps.find(p=>p.id==="butterfly-pea");
+    if(/light|lighter|green|refresh/.test(q)) return ps.find(p=>p.id==="green-tea");
+    if(/evening|calm|gentle|herbal/.test(q)) return ps.find(p=>p.id==="chamomile-flower");
+    if(/tart|tangy|red|sour/.test(q)) return ps.find(p=>p.id==="hibiscus-flower");
+    return null;
+  }
+  function answerFor(raw){
+    const q=raw.toLowerCase().replace(/[’']/g,"'");
+    const ps=getProducts();
+    const available=ps.filter(p=>p.inStock!==false);
+    if(/order status|track|delivery|late|refund|return|damaged|missing|complaint|payment|cancel/.test(q)){
+      return "I can help with product information, but I can't see private orders or payment status. Please contact our team on WhatsApp: [Chat with Suraj Kiran](https://wa.me/919942995694).";
+    }
+    if(/human|person|staff|call|contact|whatsapp|team/.test(q)){
+      return "You can speak directly with the Suraj Kiran team on [WhatsApp](https://wa.me/919942995694), or email info@surajkiran.in.";
+    }
+    if(/price|cost|rate|how much|pack size|size|weight|gram|kg|quantity/.test(q)){
+      const p=findProduct(q);
+      if(p)return productCardText(p);
+      return "Here are the products currently listed in our website catalogue:\n\n"+available.map(productCardText).join("\n\n")+"\n\nChoose a product to see its available pack options.";
+    }
+    const p=findProduct(q);
+    if(p){
+      if(/prepare|brew|make|how to|use|recipe|lemon/.test(q)){
+        const prep={
+          "premium-chai":"For traditional milk chai, simmer tea with water, add milk and your preferred sweetener, then strain. Adjust the strength to your taste.",
+          "butterfly-pea":"Steep the flowers in hot water, then strain. Enjoy warm or chilled. Add lemon if you like; the infusion can shift from blue towards purple.",
+          "green-tea":"Steep in hot water rather than boiling it for a long time. Strain and enjoy without milk; adjust steeping time to your taste.",
+          "hibiscus-flower":"Steep in hot water and strain. Enjoy warm or chilled; its infusion has a naturally tart character.",
+          "chamomile-flower":"Steep in hot water and strain. It is generally enjoyed as a gentle floral infusion without milk.",
+          "dhaba-chai":"Prepare as a traditional milk chai: simmer with water, add milk and your preferred sweetener, then strain."
+        };
+        return prep[p.id]||"Please check the preparation guidance on the pack, or ask our team on WhatsApp.";
+      }
+      return productCardText(p)+"\n\n"+(p.description||p.desc||"Ask me if you'd like preparation tips or help choosing a pack.");
+    }
+    if(/choose|recommend|suggest|which tea|best tea|help me choose|like/.test(q)){
+      const recommended=chooseByPreference(q);
+      if(recommended)return "Based on that preference, I'd suggest "+productCardText(recommended)+"\n\nWould you like to see its pack options?";
+      return "I'd be happy to help you choose! What kind of tea do you prefer?\n\n• Strong, traditional milk chai\n• A light green tea\n• A colourful floral infusion\n• A gentle evening flower tea";
+    }
+    if(/benefit|importance|good for|healthy|health|cure|treat|medicine|weight loss|detox/.test(q)){
+      return "I can explain each tea's taste, aroma and preparation, but I won't make medical or disease-treatment claims. For example, Butterfly Pea Flower makes a naturally blue infusion, while Premium Chai is designed for traditional milk tea. Which product would you like to know about?";
+    }
+    if(/hello|hi\b|namaste|hey|good morning|good evening/.test(q)){
+      return "Namaste! 🌿 Welcome to Suraj Kiran. I can help you explore our teas, compare pack sizes and prices, explain preparation, or connect you with our team. What would you like to know?";
+    }
+    if(/all product|all tea|catalog|collection|what do you sell|products/.test(q)){
+      return "Here are the teas currently listed on our website:\n\n"+available.map(productCardText).join("\n\n")+"\n\nTap any product name to explore it.";
+    }
+    return "I can help with our tea products, prices, pack sizes, taste, preparation and shopping. Try asking “Which tea is good for milk chai?”, “How do I prepare Butterfly Pea Flower tea?” or “Show me product prices”. For order-specific help, contact [Suraj Kiran on WhatsApp](https://wa.me/919942995694).";
+  }
+  function ask(text){
     const trimmed=text.trim();if(!trimmed)return;
-    addMessage("user",trimmed);messages.push({role:"user",content:trimmed});
-    input.value="";send.disabled=true;send.textContent="…";
-    const waiting=addMessage("bot","One moment, I'm checking that for you…");
-    try{
-      if(!endpoint||!cfg.publishableKey)throw new Error("The assistant connection has not been configured yet. Please contact us on WhatsApp: +91 99429 95694.");
-      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.publishableKey},body:JSON.stringify({messages,catalogue:catalogue()})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||"The assistant is temporarily unavailable.");
-      waiting.textContent="";linkify(waiting,data.reply||"Sorry, I couldn't prepare a reply.");
-      messages.push({role:"assistant",content:data.reply||""});
-      if(messages.length>12)messages.splice(0,messages.length-12);
-    }catch(error){waiting.textContent=error.message||"Sorry, something went wrong. Please try again.";}
-    finally{send.disabled=false;send.textContent="Send";input.focus();feed.scrollTop=feed.scrollHeight;}
+    addMessage("user",trimmed);
+    input.value="";
+    send.disabled=true;send.textContent="…";
+    addMessage("bot",answerFor(trimmed));
+    send.disabled=false;send.textContent="Send";input.focus();feed.scrollTop=feed.scrollHeight;
   }
   launcher.addEventListener("click",()=>panel.classList.contains("open")?shut():open());
   close.addEventListener("click",shut);
   form.addEventListener("submit",e=>{e.preventDefault();void ask(input.value);});
   [["Help me choose a tea","I'd love to help you choose. What kind of tea do you enjoy?"],["How do I prepare it?","Which Suraj Kiran tea would you like to prepare?"]].forEach(([label,prompt])=>{const b=$("button","",label);b.type="button";b.addEventListener("click",()=>void ask(prompt));quick.append(b);});
-  addMessage("bot","Namaste! Welcome to Suraj Kiran. 🌿\nI can help you choose a tea, understand its taste and preparation, compare pack sizes, or find help with an order. What would you like to know?");
+  addMessage("bot","Namaste! Welcome to Suraj Kiran. 🌿\nI can help you explore our teas, compare prices and pack sizes, learn how to prepare them, or get shopping support. What would you like to know?");
 })();
