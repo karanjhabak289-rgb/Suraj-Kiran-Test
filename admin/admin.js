@@ -158,7 +158,7 @@
     let images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const photoFiles=Array.from(el("productPhotoFiles").files || []);
     const sizeImages={...(productsCache.find(p=>p.id===id)?.size_images || {})};
-    const sizePhotoFiles=["250","500","1000"].map(g=>({grams:g,file:el("productPhoto"+g)?.files?.[0]})).filter(x=>x.file);
+    const sizePhotoFiles=["250","500","1000"].flatMap(g=>Array.from(el("productPhoto"+g)?.files || []).map(file=>({grams:g,file})));
     const highlights=el("productHighlights").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const weight=Number(el("productWeight").value), price=Number(el("productPrice").value), stock=Number(el("productStock").value);
     const slug=el("productSlug").value.trim().toLowerCase();
@@ -203,7 +203,8 @@
       const path=slug+"/size-"+item.grams+"/"+crypto.randomUUID()+"-"+safeName;
       const {error:uploadError}=await db.storage.from("product-images").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
       if(uploadError){button.disabled=false;productMessage("Size photo upload failed: "+uploadError.message);return;}
-      sizeImages[item.grams]=[db.storage.from("product-images").getPublicUrl(path).data.publicUrl];
+      const url=db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+      sizeImages[item.grams]=[...(Array.isArray(sizeImages[item.grams])?sizeImages[item.grams]:sizeImages[item.grams]?[sizeImages[item.grams]]:[]),url];
     }
     payload.size_images=sizeImages;
     payload.images=images; payload.image_url=images[0]||null;
