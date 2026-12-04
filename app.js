@@ -123,7 +123,7 @@ async function loadProductsFromSupabase() {
   try {
     const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
     const { data, error } = await db.from("products")
-      .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock")
+      .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock")
       .eq("is_active", true)
       .order("name", { ascending: true });
     if (error) throw error;
@@ -134,6 +134,7 @@ async function loadProductsFromSupabase() {
       name: row.name,
       category: row.category || "",
       price: Number(row.price),
+      priceBasisGrams: Number(row.price_basis_grams || (row.slug==="premium-chai"?1000:(row.grams||row.weight_grams||100))),
       sizes: Array.isArray(row.sizes) && row.sizes.length ? row.sizes.map(Number) : undefined,
       unit: row.unit || undefined,
       grams: row.grams ? Number(row.grams) : Number(row.weight_grams),
@@ -229,7 +230,8 @@ function packLabel(grams) {
 
 function priceFor(product, grams) {
   if (!product.sizes) return product.price;
-  return Number((product.price * grams / 1000).toFixed(2));
+  const basis=Number(product.priceBasisGrams||product.price_basis_grams||(product.id==="premium-chai"?1000:(product.grams||100)));
+  return Number((product.price * grams / basis).toFixed(2));
 }
 
 function displayPrice(product) {
