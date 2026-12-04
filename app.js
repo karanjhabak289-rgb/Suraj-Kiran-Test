@@ -222,7 +222,7 @@ function packLabel(grams) {
   const value = Number(grams);
   if (value >= 1000) {
     const kg = value / 1000;
-    return (Number.isInteger(kg) ? kg : kg.toFixed(2).replace(/0+$/, "").replace(/\\.$/, "")) + "kg";
+    return (Number.isInteger(kg) ? kg : String(Number(kg.toFixed(2)))) + "kg";
   }
   return value + "g";
 }
