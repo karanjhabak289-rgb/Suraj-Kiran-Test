@@ -24,7 +24,7 @@
     if(error){
       list.innerHTML='<div class="orders-panel"><strong>We could not load your orders.</strong><p class="orders-message">'+esc(error.message)+'</p><p class="orders-message">The customer order-history database setup may still be pending. Please contact us if you need help.</p></div>';return;
     }
-    if(!orders?.length){list.innerHTML='<div class="orders-panel"><h2>No orders yet</h2><p>Your placed orders will appear here.</p><a class="btn btn-primary" href="products.html">Explore our teas</a></div>';return;}
+    if(!orders?.length){list.innerHTML='<div class="orders-panel"><span class="eyebrow">WELCOME TO OUR FAMILY</span><h2>No orders yet!</h2><p>Discover the wonderful taste of Suraj Kiran Tea and become a part of our family. Your perfect cup is waiting for you.</p><a class="btn btn-primary" href="products.html">Explore Our Teas</a></div>';return;}
     const cards=await Promise.all(orders.map(async order=>{
       const {data:items,error:itemError}=await db.from("order_items").select("product_name,quantity,unit_price").eq("order_id",order.id).order("created_at",{ascending:true});
       const cod=Number(order.cod_charge??40);
