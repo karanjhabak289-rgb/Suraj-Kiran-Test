@@ -154,6 +154,6 @@
   launcher.addEventListener("click",()=>panel.classList.contains("open")?shut():open());
   close.addEventListener("click",shut);
   form.addEventListener("submit",e=>{e.preventDefault();void ask(input.value);});
-  [["Help me choose a tea","I'd love to help you choose. What kind of tea do you enjoy?"],["How do I prepare it?","Which Suraj Kiran tea would you like to prepare?"]].forEach(([label,prompt])=>{const b=$("button","",label);b.type="button";b.addEventListener("click",()=>void ask(prompt));quick.append(b);});
+  [["Help me choose a tea","I'd love to help you choose. What kind of tea do you enjoy?"],["How do I prepare it?","Which Suraj Kiran tea would you like to prepare?"],["Check delivery status","Check my delivery status"]].forEach(([label,prompt])=>{const b=$("button","",label);b.type="button";b.addEventListener("click",()=>void ask(prompt));quick.append(b);});
   addMessage("bot","Namaste! Welcome to Suraj Kiran. 🌿\nI can help you explore our teas, compare prices and pack sizes, learn how to prepare them, or get shopping support. What would you like to know?");
 })();
