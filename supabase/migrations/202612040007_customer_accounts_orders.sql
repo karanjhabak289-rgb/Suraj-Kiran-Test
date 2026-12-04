@@ -233,3 +233,7 @@ $function$;
 REVOKE ALL ON FUNCTION public.create_customer_order(text,text,text,text,jsonb) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.create_customer_order(text,text,text,text,jsonb) FROM anon;
 GRANT EXECUTE ON FUNCTION public.create_customer_order(text,text,text,text,jsonb) TO authenticated;
+
+
+-- Store the customer-facing explanation when an order is cancelled.
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS cancellation_message text;
