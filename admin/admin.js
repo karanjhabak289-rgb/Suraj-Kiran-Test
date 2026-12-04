@@ -227,9 +227,7 @@
     el("productSizes").value=Array.isArray(p.sizes)?p.sizes.join(","):"";
     renderSizePhotoFields(p.size_images||{});
     el("productImages").value=Array.isArray(p.images)?p.images.join("\n"):(p.image_url||"");
-    el("sizePhotoFields").innerHTML = "";
     el("productPhotoFiles").value="";
-    el("sizePhotoFields").innerHTML = "";
     el("productShort").value=p.short_description||"";
     el("productDescription").value=p.description||"";
     el("productHighlights").value=Array.isArray(p.highlights)?p.highlights.join("\n"):"";
