@@ -830,7 +830,7 @@ function ensureCheckout(hasItems) {
         <label>Email Address<input id="customerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
         <label>Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
         <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
-        <label class="small"><input id="saveCustomerDetails" type="checkbox" checked> Save my details on this device for my next order</label>
+        <label class="small"><input id="saveCustomerDetails" type="checkbox"> Save my details on this device for my next order</label>
         <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
         <p class="small muted">Payment method: Cash on Delivery. Please pay the order amount in cash when it is delivered.</p>
       </form>
