@@ -166,7 +166,7 @@
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Pending"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Delivered"),
-      db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,created_at").order("created_at",{ascending:false}),
+      db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,cancellation_requested_at,created_at").order("created_at",{ascending:false}),
       db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
     ]);
     // Backward-compatible fallback: the customer checkout migration may not
