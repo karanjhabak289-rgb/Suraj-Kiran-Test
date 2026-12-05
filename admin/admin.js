@@ -71,7 +71,7 @@
   function renderProducts() {
     const body = el("productsBody");
     body.innerHTML = productsCache.length ? productsCache.map(p =>
-      '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku)+'</td><td>'+esc(p.weight_grams)+' g</td><td>'+money(p.price)+'</td><td>'+esc(p.stock_quantity)+'</td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"good":"off")+'</span></td><td><button type="button" class="secondary edit-button" data-edit-product="'+esc(p.id)+'">Edit</button></td></tr>'
+      '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku)+'</td><td>'+esc(p.weight_grams)+' g</td><td>'+money(p.price)+'</td><td>'+esc(p.stock_quantity)+'</td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td><td><button type="button" class="secondary edit-button" data-edit-product="'+esc(p.id)+'">Edit</button></td></tr>'
     ).join("") : '<tr><td colspan="7">No products found.</td></tr>';
     const picker=el("productTemplateSelect"),picked=picker.value;
     picker.innerHTML='<option value="">Add a new product / choose existing product</option>'+productsCache.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.weight_grams||p.grams||"—")+' g</option>').join("");
