@@ -35,12 +35,14 @@
   function orderItemSkuDisplay(item, product) {
     const qty=Math.max(1,Math.floor(Number(item.quantity)||1));
     const grams=Number(item.pack_grams||0);
-    const recordedSku=String(item.sku||product?.sku||"").trim();
+    const sizeSku=product?.size_skus&&typeof product.size_skus==="object"?product.size_skus[String(grams)]:"";
+    const recordedSku=String(item.sku||sizeSku||product?.sku||"").trim();
     if(!recordedSku)return "SKU not recorded · quantity "+qty;
     if(!grams)return recordedSku+" × "+qty+" (pack size not recorded)";
-    const baseSku=recordedSku.replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"");
     const sizeCode=grams%1000===0?(grams/1000)+"KG":grams+"G";
-    return baseSku+"-"+sizeCode+" × "+qty;
+    const hasPackSuffix=/(?:-[0-9]+G|-[0-9]+KG)$/i.test(recordedSku);
+    const finalSku=hasPackSuffix?recordedSku:recordedSku+"-"+sizeCode;
+    return finalSku+" × "+qty;
   }
   const orderStates = ["Pending","Processing","Dispatched","Delivered","Returned"];
   let productsCache = [];
