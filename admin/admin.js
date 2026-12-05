@@ -112,6 +112,14 @@
     updateSizePricePreview();
   }
   const currentSizeImages=()=>productsCache.find(p=>String(p.id)===String(el("productId").value))?.size_images||{};
+  function syncAvailableSizesInHighlights(){
+    const field=el("productHighlights"),sizes=parsedPackSizes();
+    const lines=field.value.split("\n");
+    const formatted=sizes.map(g=>g>=1000?(g/1000)+"kg":g+"g");
+    const updated=lines.map(line=>/^Available in\s+.+\s+packs?\.?$/i.test(line.trim())?(formatted.length?"Available in "+formatted.join(", ")+" packs":""):line).filter(Boolean);
+    if(updated.join("\n")!==field.value)field.value=updated.join("\n");
+  }
+  el("productSizes").addEventListener("change",syncAvailableSizesInHighlights);
   el("productSizes").addEventListener("input",()=>renderSizePhotoFields(currentSizeImages()));
   el("productSku").addEventListener("input",()=>{if(!el("productId").value)renderSizePhotoFields(currentSizeImages());});
   el("productGrams").addEventListener("input",()=>{if(!parsedPackSizes().length)renderSizePhotoFields(currentSizeImages());});
