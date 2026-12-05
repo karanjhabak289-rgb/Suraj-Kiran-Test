@@ -327,7 +327,7 @@
       productsCache = (products.data || []).map(p=>({...p,price_basis_grams:p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100))}));
       renderProducts();
     }
-    const movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).limit(20);
+    const movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).limit(5);
     if (movements.error) {
       el("movementsBody").innerHTML = '<tr><td colspan="4">History unavailable.</td></tr>';
       el("movementsError").hidden = false; el("movementsError").textContent = movements.error.message;
