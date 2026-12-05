@@ -295,53 +295,34 @@ function updateCount() {
   });
 }
 
-function matchingPackForQuantity(product, grams, quantity) {
-  const selectedGrams = Number(grams);
-  const totalGrams = selectedGrams * Math.max(1, Math.floor(Number(quantity) || 1));
-  const sizes = (product.sizes || []).map(Number).filter(size => Number.isFinite(size) && size > 0);
-  const exactLargerPack = sizes
-    .filter(size => size > selectedGrams && size === totalGrams)
-    .sort((a, b) => b - a)[0];
-  return exactLargerPack || null;
+function premiumChaiSku(grams) {
+  const size = Number(grams);
+  return size === 250 ? "SK-CTC-PREMIUM-250G" : size === 500 ? "SK-CTC-PREMIUM-500G" : size === 1000 ? "SK-CTC-PREMIUM-1KG" : "SK-CTC-PREMIUM";
 }
-
-function add(id, grams, quantity = 1) {
-  const product = getProduct(id);
-  if (!product) return;
-  if (product.inStock === false) {
-    showToast(product.name + " is currently out of stock");
-    return;
-  }
-
-  const selectedGrams = product.sizes &&
-    product.sizes.includes(Number(grams))
-    ? Number(grams)
-    : defaultGrams(product);
-
-  let qty = Math.max(1, Math.floor(Number(quantity) || 1));
-  let finalGrams = selectedGrams;
-  const convertedPack = matchingPackForQuantity(product, selectedGrams, qty);
-  if (convertedPack) {
-    finalGrams = convertedPack;
-    qty = 1;
-    showToast(product.name + " converted to " + packLabel(convertedPack) + " pack");
-  }
-
-  const cart = getCart();
-  const existing = cart.find(item =>
-    item.id === id &&
-    cartGrams(item, product) === finalGrams
-  );
-
-  if (existing) {
-    existing.qty = (Number(existing.qty) || 0) + qty;
-    existing.grams = finalGrams;
-  } else {
-    cart.push({ id, grams: finalGrams, qty });
-  }
-
+function normalizePremiumChaiLines(product, grams, quantity) {
+  const size=Number(grams),qty=Math.max(1,Math.floor(Number(quantity)||1));
+  if(product.id!=="premium-chai")return [{grams:size,qty}];
+  if((size===250&&qty===3)||(size===500&&qty===3))return [{grams:size,qty}];
+  let remaining=size*qty;const lines=[];
+  [1000,500,250].forEach(pack=>{if(!(product.sizes||[]).map(Number).includes(pack))return;const count=Math.floor(remaining/pack);if(count>0){lines.push({grams:pack,qty:count});remaining-=count*pack;}});
+  return remaining>0?[{grams:size,qty}]:lines;
+}
+function matchingPackForQuantity(product,grams,quantity) {
+  if(product.id!=="premium-chai")return null;
+  const lines=normalizePremiumChaiLines(product,grams,quantity);
+  return lines.length===1&&lines[0].grams>Number(grams)?lines[0].grams:null;
+}
+function add(id,grams,quantity=1) {
+  const product=getProduct(id);if(!product)return;
+  if(product.inStock===false){showToast(product.name+" is currently out of stock");return;}
+  const selectedGrams=product.sizes&&product.sizes.includes(Number(grams))?Number(grams):defaultGrams(product);
+  const qty=Math.max(1,Math.floor(Number(quantity)||1));
+  const normalized=normalizePremiumChaiLines(product,selectedGrams,qty),cart=getCart();
+  normalized.forEach(line=>{const existing=cart.find(item=>item.id===id&&cartGrams(item,product)===line.grams);if(existing)existing.qty=(Number(existing.qty)||0)+line.qty;else cart.push({id,grams:line.grams,qty:line.qty});});
   saveCart(cart);
-  if (!convertedPack) showToast(product.name + " added to bag");
+  if(product.id==="premium-chai"&&normalized.length>1)showToast("Added as "+normalized.map(line=>packLabel(line.grams)+" × "+line.qty).join(" + "));
+  else if(normalized.length===1&&normalized[0].grams!==selectedGrams)showToast(product.name+" switched to "+packLabel(normalized[0].grams)+" pack");
+  else showToast(product.name+" added to bag");
 }
 
 function showToast(message) {
@@ -751,40 +732,33 @@ function renderProductDetails() {
   if (pack && quantityInput) {
     quantityInput.addEventListener("input", function () {
       const quantity = Math.max(1, Math.floor(Number(quantityInput.value) || 1));
-      const convertedPack = matchingPackForQuantity(product, Number(pack.value), quantity);
-      if (!convertedPack) return;
-
-      pack.value = String(convertedPack);
-      quantityInput.value = "1";
+      const normalized = normalizePremiumChaiLines(product, Number(pack.value), quantity);
+      if (normalized.length !== 1) return;
+      if (normalized[0].grams === Number(pack.value) && normalized[0].qty === quantity) return;
+      pack.value = String(normalized[0].grams);
+      quantityInput.value = String(normalized[0].qty);
       pack.dispatchEvent(new Event("change", { bubbles: true }));
-      showToast(product.name + " switched to " + packLabel(convertedPack) + " pack");
+      showToast(product.name + " switched to " + packLabel(normalized[0].grams) + " pack");
     });
   }
 }
 
 /* CART PAGE */
 
-function changeCartQuantity(index, difference) {
-  const cart = getCart();
-  if (!cart[index]) return;
-
-  const item = cart[index];
-  const product = getProduct(item.id);
-  item.qty = (Number(item.qty) || 1) + difference;
-
-  if (item.qty <= 0) {
-    cart.splice(index, 1);
-  } else if (product) {
-    const convertedPack = matchingPackForQuantity(product, cartGrams(item, product), item.qty);
-    if (convertedPack) {
-      item.grams = convertedPack;
-      item.qty = 1;
-      showToast(product.name + " converted to " + packLabel(convertedPack) + " pack");
+function changeCartQuantity(index,difference) {
+  const cart=getCart();if(!cart[index])return;
+  const item=cart[index],product=getProduct(item.id);
+  item.qty=(Number(item.qty)||1)+difference;
+  if(item.qty<=0)cart.splice(index,1);
+  else if(product?.id==="premium-chai"){
+    const normalized=normalizePremiumChaiLines(product,cartGrams(item,product),item.qty);
+    if(normalized.length>1||(normalized.length===1&&(normalized[0].grams!==cartGrams(item,product)||normalized[0].qty!==item.qty))){
+      cart.splice(index,1);
+      normalized.forEach(line=>{const existing=cart.find(row=>row.id===item.id&&cartGrams(row,product)===line.grams);if(existing)existing.qty+=line.qty;else cart.push({id:item.id,grams:line.grams,qty:line.qty});});
+      showToast("Updated as "+normalized.map(line=>packLabel(line.grams)+" × "+line.qty).join(" + "));
     }
   }
-
-  saveCart(cart);
-  renderCart();
+  saveCart(cart);renderCart();
 }
 
 function removeCartItem(index) {
