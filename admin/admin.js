@@ -401,8 +401,8 @@
     status.textContent="Loading customer reviews…";
     const {data,error}=await db.rpc("admin_list_product_reviews");
     if(error){status.textContent="Reviews could not be loaded. Apply the review and admin moderation migrations first. "+error.message;host.innerHTML="";return;}
-    const rows=data||[];
-    status.textContent=rows.length+" review(s) · "+rows.filter(r=>r.moderation_status==="pending").length+" awaiting approval";
+    const rows=(data||[]).filter(r=>r.moderation_status==="pending");
+    status.textContent=rows.length+" review(s) awaiting moderation";
     host.innerHTML=rows.length?(await Promise.all(rows.map(async r=>{
       const product=productsCache.find(p=>p.id===r.product_id);
       const photoCards=await Promise.all((r.photo_paths||[]).map(async path=>{
@@ -413,7 +413,7 @@
       }));
       const photos=photoCards.join("");
       const statusClass=r.moderation_status==="approved"?"good":r.moderation_status==="rejected"?"off":"";
-      return '<article class="review-admin-card"><div class="review-admin-top"><div><strong>'+esc(product?.name||"Product")+'</strong><div class="review-admin-meta">'+esc(r.reviewer_name)+' · '+esc(r.reviewer_email)+' · '+date(r.created_at)+'</div></div><span class="pill '+statusClass+'">'+esc(r.moderation_status)+'</span></div><div class="review-admin-stars">'+("★".repeat(Number(r.rating)||0))+("☆".repeat(5-(Number(r.rating)||0)))+'</div><p>'+esc(r.review_text)+'</p>'+(photos?'<div class="review-admin-photos">'+photos+'</div>':'<p class="stock-help">No customer photos attached.</p>')+'<div class="review-admin-actions">'+(r.moderation_status!=="approved"?'<button type="button" data-review-status="approved" data-review-id="'+esc(r.id)+'">Approve review</button>':'')+(r.moderation_status!=="rejected"?'<button type="button" class="secondary" data-review-status="rejected" data-review-id="'+esc(r.id)+'">Reject review</button>':'')+'<button type="button" class="danger-button" data-review-delete="'+esc(r.id)+'">Delete review</button></div></article>';
+      return '<article class="review-admin-card"><div class="review-admin-top"><div><strong>'+esc(product?.name||"Product")+'</strong><div class="review-admin-meta">'+esc(r.reviewer_name)+' · '+esc(r.reviewer_email)+' · '+date(r.created_at)+'</div></div><span class="pill '+statusClass+'">'+esc(r.moderation_status)+'</span></div><div class="review-admin-stars">'+("★".repeat(Number(r.rating)||0))+("☆".repeat(5-(Number(r.rating)||0)))+'</div><p>'+esc(r.review_text)+'</p>'+(photos?'<div class="review-admin-photos">'+photos+'</div>':'<p class="stock-help">No customer photos attached.</p>')+'<div class="review-admin-actions">'+'<button type="button" data-review-status="approved" data-review-id="'+esc(r.id)+'">Approve review</button><button type="button" class="secondary" data-review-status="rejected" data-review-id="'+esc(r.id)+'">Reject review</button>'+'<button type="button" class="danger-button" data-review-delete="'+esc(r.id)+'">Delete review</button></div></article>';
     }))).join(""):'<div class="panel"><p>No customer reviews have been submitted yet.</p></div>';
   }
 
