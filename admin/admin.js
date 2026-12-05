@@ -59,23 +59,14 @@
     el("productPhotoFiles").value = "";
     el("sizePhotoFields").innerHTML = "";
     el("productId").value = "";
-    el("productTemplateSelect").value = "";
-    el("productActive").checked = true;
     el("productInStock").checked = true;
     el("productStock").value = "0";
     el("productStock").readOnly = false;
-    el("saveProductButton").textContent = "Save product";
-    el("cancelEditButton").hidden = true;
+    el("saveProductButton").textContent = "Live Now";
+    el("cancelEditButton").hidden = false;
     productMessage("");
   }
   function renderProducts() {
-    const body = el("productsBody");
-    body.innerHTML = productsCache.length ? productsCache.map(p =>
-      '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku)+'</td><td>'+esc(p.weight_grams)+' g</td><td>'+money(p.price)+'</td><td>'+esc(p.stock_quantity)+'</td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td><td><button type="button" class="secondary edit-button" data-edit-product="'+esc(p.id)+'">Edit</button></td></tr>'
-    ).join("") : '<tr><td colspan="7">No products found.</td></tr>';
-    const picker=el("productTemplateSelect"),picked=picker.value;
-    picker.innerHTML='<option value="">Add a new product / choose existing product</option>'+productsCache.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.weight_grams||p.grams||"—")+' g</option>').join("");
-    if(productsCache.some(p=>p.id===picked))picker.value=picked;
     const stockSelect = el("stockProduct");
     const previous = stockSelect.value;
     stockSelect.innerHTML = '<option value="">Select product</option>' +
@@ -371,7 +362,6 @@
     }
     if (products.error) {
       productsCache = [];
-      el("productsBody").innerHTML = '<tr><td colspan="7">Products unavailable.</td></tr>';
       el("productsError").hidden = false; el("productsError").textContent = products.error.message;
     } else {
       productsCache = (products.data || []).map(p=>({...p,price_basis_grams:p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100))}));
@@ -550,43 +540,15 @@
     else { select.dataset.current = nextStatus; await loadDashboard(); }
     select.disabled = false;
   });
-  function loadProductIntoForm(p) {
-    if(!p)return;
-    el("productId").value=p.id; el("productName").value=p.name||"";
-    el("productSlug").value=p.slug||""; el("productSku").value=p.sku||"";
-    el("productCategory").value=p.category||""; el("productWeight").value=p.weight_grams||"";
-    el("productPrice").value=p.price??""; el("productPriceBasis").value=p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100)); el("productStock").value=p.stock_quantity??0; el("productStock").readOnly=true;
-    el("productUnit").value=p.unit||""; el("productGrams").value=p.grams||"";
-    el("productSizes").value=Array.isArray(p.sizes)?p.sizes.join(","):"";
-    renderSizePhotoFields(p.size_images||{});
-    el("productImages").value=Array.isArray(p.images)?p.images.join("\n"):(p.image_url||"");
-    el("productPhotoFiles").value="";
-    el("productShort").value=p.short_description||"";
-    el("productDescription").value=p.description||"";
-    el("productHighlights").value=Array.isArray(p.highlights)?p.highlights.join("\n"):"";
-    renderImageManager(p);
-    el("productActive").checked=!!p.is_active; el("productInStock").checked=p.in_stock!==false;
-    el("saveProductButton").textContent="Update product"; el("cancelEditButton").hidden=false;
-    el("productTemplateSelect").value=p.id;
-    updateSizePricePreview();
-    productMessage("Loaded all saved details for "+p.name+". Change only what is needed.",true);
-    el("productName").focus();
-  }
-  el("productTemplateSelect").addEventListener("change",()=>{
-    const p=productsCache.find(item=>item.id===el("productTemplateSelect").value);
-    if(p)loadProductIntoForm(p);
-    else resetProductForm();
+  el("openNewProduct").addEventListener("click",()=>{
+    resetProductForm(); el("productForm").hidden=false; el("openNewProduct").hidden=true; el("productName").focus();
   });
-  el("productsBody").addEventListener("click", event => {
-    const button = event.target.closest("[data-edit-product]");
-    if (!button) return;
-    const p = productsCache.find(item => item.id === button.dataset.editProduct);
-    if (p)loadProductIntoForm(p);
+  el("cancelEditButton").addEventListener("click",()=>{
+    resetProductForm(); el("productForm").hidden=true; el("openNewProduct").hidden=false;
   });
-  el("cancelEditButton").addEventListener("click", resetProductForm);
   el("productForm").addEventListener("submit", async event => {
     event.preventDefault();
-    const id=el("productId").value;
+    const id="";
     const sizes=el("productSizes").value.split(",").map(v=>v.trim()).filter(Boolean).map(Number);
     let images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const photoFiles=Array.from(el("productPhotoFiles").files || []);
@@ -605,7 +567,7 @@
       sizes,images,image_url:images[0]||null,size_images:sizeImages,size_skus:sizeSkus,
       short_description:el("productShort").value.trim()||null,
       description:el("productDescription").value.trim()||null,
-      highlights,is_active:el("productActive").checked,in_stock:stock > 0 && el("productInStock").checked
+      highlights,is_active:true,in_stock:stock > 0 && el("productInStock").checked
     };
     if(!payload.name||!slug||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||!Number.isInteger(weight)||weight<1||!Number.isFinite(price)||price<0||!Number.isInteger(priceBasis)||priceBasis<1||!Number.isInteger(stock)||stock<0||sizes.some(n=>!Number.isInteger(n)||n<1)){
       productMessage("Check name, URL ID, weight, price, price reference weight, stock and pack sizes."); return;
@@ -650,13 +612,7 @@
     payload.images=images; payload.image_url=images[0]||null;
     productMessage("Saving product…");
     let result;
-    if(id){
-      result=await db.from("products").update(payload).eq("id",id);
-    }else{
-      // Create at zero, then use the audited stock RPC for any opening balance.
-      // This ensures opening stock is never written without a stock_movements row.
-      result=await db.from("products").insert({...payload,stock_quantity:0}).select("id").single();
-    }
+    result=await db.from("products").insert({...payload,stock_quantity:0}).select("id").single();
     button.disabled=false;
     if(result.error){productMessage("Could not save: "+result.error.message);return;}
     if(!id && stock>0){
@@ -675,7 +631,7 @@
         return;
       }
     }
-    resetProductForm(); productMessage(id?"Product updated successfully.":"Product added successfully.",true);
+    resetProductForm(); el("productForm").hidden=true; el("openNewProduct").hidden=false; productMessage("Product is live on the website.",true);
     await loadDashboard();
   });
   el("stockForm").addEventListener("submit", async event => {
