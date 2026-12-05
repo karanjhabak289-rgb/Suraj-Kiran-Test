@@ -93,12 +93,23 @@
     const general=imageList(product.images);
     if(!general.length&&product.image_url)general.push(product.image_url);
     const sizeImages=product.size_images&&typeof product.size_images==="object"?product.size_images:{};
-    const cards=[];
-    general.forEach((url,index)=>cards.push({url,type:"gallery",index,label:"General gallery"}));
-    Object.entries(sizeImages).forEach(([grams,value])=>imageList(value).forEach((url,index)=>cards.push({url,type:"size",grams,index,label:grams+"g pack"})));
     manager.hidden=false;
     const primaryUrl=general[0]||product.image_url||"";
-    list.innerHTML=cards.length?cards.map(item=>'<article class="image-manager-card"><img src="'+esc(adminPreviewUrl(item.url))+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+(item.url===primaryUrl?' · <strong>Primary</strong>':'')+'</span><div class="image-manager-actions">'+(item.url===primaryUrl?'':'<button type="button" class="secondary image-primary-button" data-primary-image="'+esc(item.url)+'">Make primary</button>')+'<button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></div></article>').join(""):'<p class="stock-help">No saved product images yet.</p>';
+    const renderCards=(items)=>items.map(item=>'<article class="image-manager-card"><img src="'+esc(adminPreviewUrl(item.url))+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+(item.url===primaryUrl?' · <strong>Primary</strong>':'')+'</span><div class="image-manager-actions">'+(item.url===primaryUrl?'':'<button type="button" class="secondary image-primary-button" data-primary-image="'+esc(item.url)+'">Make primary</button>')+'<button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></div></article>').join("");
+    const sections=[];
+    if(general.length){
+      const items=general.map((url,index)=>({url,type:"gallery",index,label:"General gallery"}));
+      sections.push('<section class="image-size-group"><h4>General gallery</h4><div class="image-manager-grid">'+renderCards(items)+'</div></section>');
+    }
+    Object.entries(sizeImages)
+      .filter(([grams,value])=>/^\\d+$/.test(String(grams))&&imageList(value).length)
+      .sort((a,b)=>Number(a[0])-Number(b[0]))
+      .forEach(([grams,value])=>{
+        const items=imageList(value).map((url,index)=>({url,type:"size",grams,index,label:grams+"g pack"}));
+        const sizeLabel=Number(grams)>=1000?(Number(grams)/1000)+"kg":grams+"g";
+        sections.push('<section class="image-size-group"><h4>'+esc(sizeLabel)+' pack images</h4><div class="image-manager-grid">'+renderCards(items)+'</div></section>');
+      });
+    list.innerHTML=sections.join("")||'<p class="stock-help">No saved product images yet.</p>';
   }
   function imageObjectPath(url) {
     const marker="/storage/v1/object/public/product-images/",at=String(url||"").indexOf(marker);
