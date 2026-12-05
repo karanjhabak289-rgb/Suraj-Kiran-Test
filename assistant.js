@@ -116,12 +116,12 @@
     if(p){
       if(/prepare|brew|make|how to|use|recipe|lemon/.test(q)){
         const prep={
-          "premium-chai":"For traditional milk chai, simmer tea with water, add milk and your preferred sweetener, then strain. Adjust the strength to your taste.",
-          "butterfly-pea":"Steep the flowers in hot water, then strain. Enjoy warm or chilled. Add lemon if you like; the infusion can shift from blue towards purple.",
-          "green-tea":"Steep in hot water rather than boiling it for a long time. Strain and enjoy without milk; adjust steeping time to your taste.",
-          "hibiscus-flower":"Steep in hot water and strain. Enjoy warm or chilled; its infusion has a naturally tart character.",
-          "chamomile-flower":"Steep in hot water and strain. It is generally enjoyed as a gentle floral infusion without milk.",
-          "dhaba-chai":"Prepare as a traditional milk chai: simmer with water, add milk and your preferred sweetener, then strain."
+          "premium-chai":"For 1 cup (about 150 ml): take 2 g tea and add it to water in a saucepan. Bring to a boil, add milk and sugar to your taste, simmer for 2–3 minutes, then strain into your cup. Simmer a little longer for stronger chai.",
+          "butterfly-pea":"For 1 cup (about 150 ml): take 2 g Butterfly Pea Flower tea. Add it to freshly boiled water and let it steep for 5 minutes. Strain into your cup and enjoy. Add a little lemon if you like—the blue infusion can turn purple.",
+          "green-tea":"For 1 cup (about 150 ml): use 2 g green tea. Pour hot water (not vigorously boiling) over the leaves, steep for 2–3 minutes, then strain into your cup. Enjoy without milk; adjust steeping time to taste.",
+          "hibiscus-flower":"For 1 cup (about 150 ml): use 2 g Hibiscus Flower tea. Add it to freshly boiled water, wait 5 minutes, then strain into your cup. Enjoy warm or let it cool for an iced infusion.",
+          "chamomile-flower":"For 1 cup (about 150 ml): use 2 g Chamomile Flower tea. Add it to freshly boiled water, wait 5 minutes, then strain into your cup. Enjoy warm, without milk.",
+          "dhaba-chai":"For 1 cup: take 2 g tea, boil it with water, add milk and sugar to your taste, simmer for 2–3 minutes, then strain into your cup."
         };
         return prep[p.id]||"Please check the preparation guidance on the pack, or ask our team on WhatsApp.";
       }
@@ -143,12 +143,43 @@
     }
     return "I can help with our tea products, prices, pack sizes, taste, preparation and shopping. Try asking “Which tea is good for milk chai?”, “How do I prepare Butterfly Pea Flower tea?” or “Show me product prices”. For order-specific help, contact [Suraj Kiran on WhatsApp](https://wa.me/919942995694).";
   }
+  function choiceSet(prompt){
+    const q=prompt.toLowerCase();
+    if(/which suraj kiran tea|which tea would you like to prepare|how do i prepare it/.test(q)){
+      return [
+        ["Strong milk chai","How do I prepare Premium Chai / strong milk chai?"],
+        ["Green tea","How do I prepare green tea?"],
+        ["Butterfly Pea Flower tea","How do I prepare Butterfly Pea Flower tea?"],
+        ["Hibiscus Flower tea","How do I prepare Hibiscus Flower tea?"],
+        ["Chamomile Flower tea","How do I prepare Chamomile Flower tea?"]
+      ];
+    }
+    if(/what kind of tea do you enjoy|help me choose|help you choose/.test(q)){
+      return [
+        ["Strong, traditional milk chai","I prefer strong traditional milk chai"],
+        ["Light green tea","I prefer a light green tea"],
+        ["Colourful floral infusion","I prefer a colourful floral infusion"],
+        ["Gentle evening flower tea","I prefer a gentle evening flower tea"]
+      ];
+    }
+    return [];
+  }
   function ask(text){
     const trimmed=text.trim();if(!trimmed)return;
     addMessage("user",trimmed);
     input.value="";
     send.disabled=true;send.textContent="…";
     addMessage("bot",answerFor(trimmed));
+    const choices=choiceSet(trimmed);
+    if(choices.length){
+      const group=$("div","sk-ai-options");
+      choices.forEach(([label,value])=>{
+        const b=$("button","",label);b.type="button";
+        b.addEventListener("click",()=>ask(value));
+        group.append(b);
+      });
+      feed.append(group);
+    }
     send.disabled=false;send.textContent="Send";input.focus();feed.scrollTop=feed.scrollHeight;
   }
   launcher.addEventListener("click",()=>panel.classList.contains("open")?shut():open());
