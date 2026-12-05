@@ -36,6 +36,41 @@ $function$;
 REVOKE ALL ON FUNCTION public.get_my_order_item_review_state(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_order_item_review_state(uuid) TO authenticated;
 
+-- Keep the product-detail review entry point subject to the same paid-order gate.
+CREATE OR REPLACE FUNCTION public.get_my_reviewable_items(p_product_id uuid)
+RETURNS TABLE (
+  order_item_id uuid,
+  order_id uuid,
+  product_name text,
+  quantity integer,
+  order_created_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_email text := lower(coalesce(auth.jwt() ->> 'email',''));
+BEGIN
+  IF auth.uid() IS NULL OR v_email = '' THEN
+    RAISE EXCEPTION 'Please verify your email first' USING ERRCODE = '42501';
+  END IF;
+  RETURN QUERY
+  SELECT oi.id, o.id, oi.product_name, oi.quantity, o.created_at
+    FROM public.order_items oi
+    JOIN public.orders o ON o.id = oi.order_id
+   WHERE oi.product_id = p_product_id
+     AND lower(o.customer_email) = v_email
+     AND o.order_status = 'Delivered'
+     AND o.payment_status = 'Paid'
+     AND NOT EXISTS (SELECT 1 FROM public.product_reviews pr WHERE pr.order_item_id = oi.id)
+   ORDER BY o.created_at DESC;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_my_reviewable_items(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_my_reviewable_items(uuid) TO authenticated;
+
 -- Replace the submit RPC so eligibility is enforced in the database, not just the page UI.
 CREATE OR REPLACE FUNCTION public.submit_verified_product_review(
   p_order_item_id uuid,
