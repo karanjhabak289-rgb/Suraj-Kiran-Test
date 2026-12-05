@@ -1031,3 +1031,6 @@ p {
 .sk-review-lightbox img{display:block;max-width:100%;max-height:78vh;margin:auto;object-fit:contain}
 .sk-review-lightbox button{position:absolute;right:12px;top:8px;border:0;background:transparent;color:#fff;font-size:32px;cursor:pointer}
 @media(max-width:560px){.sk-reviews{margin-top:38px;padding-top:34px}.sk-review-form-wrap{padding:20px}.sk-review-score{gap:9px}.sk-review-score strong{font-size:32px}.sk-review-photo{width:84px;height:84px}}
+
+/* Mobile browser ergonomics: prevent iOS input zoom and keep controls usable */
+@media(max-width:600px){input,textarea,select{font-size:16px!important}button,a,.btn{touch-action:manipulation}}
