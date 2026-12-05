@@ -409,7 +409,7 @@
     const payload={
       name:el("productName").value.trim(),slug,sku:el("productSku").value.trim()||null,
       category:el("productCategory").value.trim()||null,weight_grams:weight,price,price_basis_grams:priceBasis,
-      stock_quantity:id?(productsCache.find(p=>p.id===id)?.stock_quantity??stock):stock,unit:el("productUnit").value.trim()||null,
+      stock_quantity:id?(productsCache.find(p=>p.id===id)?.stock_quantity??0):0,unit:el("productUnit").value.trim()||null,
       grams:el("productGrams").value?Number(el("productGrams").value):null,
       sizes,images,image_url:images[0]||null,size_images:sizeImages,
       short_description:el("productShort").value.trim()||null,
@@ -458,11 +458,32 @@
     payload.size_images=sizeImages;
     payload.images=images; payload.image_url=images[0]||null;
     productMessage("Saving product…");
-    const result=id
-      ? await db.from("products").update(payload).eq("id",id)
-      : await db.from("products").insert(payload);
+    let result;
+    if(id){
+      result=await db.from("products").update(payload).eq("id",id);
+    }else{
+      // Create at zero, then use the audited stock RPC for any opening balance.
+      // This ensures opening stock is never written without a stock_movements row.
+      result=await db.from("products").insert(payload).select("id").single();
+    }
     button.disabled=false;
     if(result.error){productMessage("Could not save: "+result.error.message);return;}
+    if(!id && stock>0){
+      button.disabled=true;
+      productMessage("Product created. Recording opening stock…");
+      const {error:stockError}=await db.rpc("adjust_product_stock",{
+        p_product_id:result.data.id,
+        p_quantity_change:stock,
+        p_reason:"Opening stock at product creation"
+      });
+      button.disabled=false;
+      if(stockError){
+        resetProductForm();
+        productMessage("Product was created with 0 stock, but opening stock was not recorded. Use Stock adjustment to add "+stock+" units. Details: "+stockError.message);
+        await loadDashboard();
+        return;
+      }
+    }
     resetProductForm(); productMessage(id?"Product updated successfully.":"Product added successfully.",true);
     await loadDashboard();
   });
