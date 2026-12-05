@@ -17,6 +17,21 @@
     style:"currency",currency:"INR",maximumFractionDigits:2
   }).format(Number(v)||0);
   const date = v => v ? new Date(v).toLocaleDateString("en-IN") : "—";
+  function orderItemSkuDisplay(item, product) {
+    const grams=Number(item.pack_grams || product?.grams || product?.weight_grams || 0);
+    const qty=Math.max(1,Math.floor(Number(item.quantity)||1));
+    const isPremium=(product?.slug==="premium-chai" || product?.id==="premium-chai" || /premium chai/i.test(item.product_name||""));
+    if(isPremium){
+      if(grams===250 && qty===2) return "SK-CTC-PREMIUM-500G × 1";
+      if(grams===250 && qty===4) return "SK-CTC-PREMIUM-1KG × 1";
+      if(grams===250 && qty===6) return "SK-CTC-PREMIUM-250G × 6";
+      if(grams===500 && qty===2) return "SK-CTC-PREMIUM-1KG × 1";
+      if(grams===500 && qty===4) return "SK-CTC-PREMIUM-1KG × 2";
+      const sku=grams===250?"SK-CTC-PREMIUM-250G":grams===500?"SK-CTC-PREMIUM-500G":grams===1000?"SK-CTC-PREMIUM-1KG":(item.sku||product?.sku||"SKU not recorded");
+      return sku+" × "+qty;
+    }
+    return (item.sku||product?.sku||"SKU not recorded")+" × "+qty;
+  }
   const orderStates = ["Pending","Processing","Dispatched","Delivered","Returned"];
   let productsCache = [];
 
@@ -458,7 +473,7 @@
     button.disabled=false;button.textContent="Hide items";
     const row=document.createElement("tr");row.id="order-items-"+orderId;
     const cell=document.createElement("td");cell.colSpan=6;
-    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id);const sku=item.sku||product?.sku||"SKU not yet recorded";const pack=item.pack_grams||product?.weight_grams||product?.grams;return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(sku)+(pack?' · '+esc(pack)+' g':'')+')</span> — '+esc(item.quantity)+' × '+money(item.unit_price)+'</li>';}).join("")+'</ul>':'No item details found.';
+    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id);const skuDisplay=orderItemSkuDisplay(item,product);const pack=item.pack_grams||product?.weight_grams||product?.grams;return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(skuDisplay)+(pack?' · selected '+esc(pack)+' g':'')+')</span> — '+esc(item.quantity)+' × '+money(item.unit_price)+'</li>';}).join("")+'</ul>':'No item details found.';
     row.appendChild(cell);button.closest("tr").after(row);
   });
   el("ordersBody").addEventListener("change", async event => {
