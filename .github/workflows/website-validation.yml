@@ -54,4 +54,5 @@ jobs:
           test -f supabase/migrations/202612050002_admin_review_moderation.sql
           test -f supabase/migrations/202612050003_private_review_photo_access.sql
           test -f supabase/migrations/202612050004_private_review_data_access.sql
+          test -f supabase/migrations/202612050005_order_item_review_paid_gate.sql
           test -f product-reviews.js
