@@ -321,13 +321,17 @@
   async function loadDashboard() {
     el("dataStatus").textContent = "Loading secure dashboard data…";
     el("ordersError").hidden = true; el("productsError").hidden = true;
-    let [all,pending,processing,delivered,initialOrders,products] = await Promise.all([
+    try {
+    let [all,pending,processing,delivered,initialOrders,products] = await Promise.race([
+      Promise.all([
       db.from("orders").select("id",{count:"exact",head:true}),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Pending"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Delivered"),
       db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,cancellation_requested_at,created_at").order("created_at",{ascending:false}),
       db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,size_skus,highlights,in_stock").order("name",{ascending:true})
+      ]),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Dashboard data request timed out after 20 seconds. Check internet connection and Supabase project status, then click Refresh data.")), 20000))
     ]);
     // Keep the admin usable before the per-pack SKU migration is applied.
     if(products.error && /size_skus|column .*does not exist/i.test(products.error.message||"")){
@@ -379,9 +383,17 @@
         return '<tr><td>'+date(m.created_at)+'</td><td>'+esc(p?.name || "Product")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason)+'</td></tr>';
       }).join("") || '<tr><td colspan="4">No stock movements yet.</td></tr>';
     }
-    await loadInventoryReport();
     const errors = [all.error,pending.error,processing.error,delivered.error,orders.error,products.error].filter(Boolean);
     el("dataStatus").textContent = errors.length ? "Some records could not be loaded. Check the displayed errors." : "Dashboard data loaded successfully.";
+    void loadInventoryReport().catch(error => { el("inventoryReportStatus").textContent = "Inventory report could not load: " + (error?.message || "Unknown error"); });
+    } catch (error) {
+      const message = error?.message || "Unknown dashboard loading error.";
+      el("dataStatus").textContent = "Dashboard could not finish loading: " + message;
+      el("ordersBody").innerHTML = '<tr><td colspan="8">Could not load orders. Check the message above and click Refresh data.</td></tr>';
+      el("ordersError").hidden = false; el("ordersError").textContent = message;
+      el("productsError").hidden = false; el("productsError").textContent = message;
+      el("movementsBody").innerHTML = '<tr><td colspan="4">Stock movements could not be loaded.</td></tr>';
+    }
   }
   async function loadReviewModeration() {
     const status=el("reviewsStatus"),host=el("reviewsList");
