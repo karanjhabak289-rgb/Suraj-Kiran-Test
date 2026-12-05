@@ -46,7 +46,7 @@
     $("zeroCount").textContent=visible.filter(p=>(Number(p.stock_quantity)||0)===0).length;
     $("historyBody").innerHTML=selected.length?selected.map(m=>{
       const p=products.find(x=>x.id===m.product_id),n=Number(m.quantity_change)||0;
-      return '<tr><td>'+esc(new Date(m.created_at).toLocaleString("en-IN"))+'</td><td>'+esc(p?.name||"Unknown product")+'</td><td>'+esc(p?.sku||"—")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason||"")+'</td></tr>';
+      return '<tr><td>'+esc(new Date(m.created_at).toLocaleString("en-IN"))+'</td><td>'+esc(p?.name||"Unknown product")+'</td><td>'+esc(m.sku||p?.sku||"—")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason||"")+'</td></tr>';
     }).join(""):'<tr><td colspan="5">No stock movements match these filters.</td></tr>';
     $("status").textContent="Showing "+selected.length+" matching movement record(s) from "+movements.length+" total records.";
   }
