@@ -28,3 +28,5 @@
 #reportMovementBody td:nth-child(5){white-space:normal;min-width:260px}
 @media(max-width:760px){.inventory-filters{grid-template-columns:1fr 1fr}.inventory-report-actions{width:100%}.inventory-report-actions button{flex:1}}
 @media(max-width:480px){.inventory-filters{grid-template-columns:1fr}}
+
+.size-photo-heading{display:grid;grid-template-columns:1fr minmax(180px,1fr);gap:12px;align-items:end;margin:0 0 6px}.size-photo-heading label{margin:0}.size-photo-field input[data-size-sku-grams]{margin-bottom:8px;font-size:12px}@media(max-width:480px){.size-photo-heading{grid-template-columns:1fr}}
