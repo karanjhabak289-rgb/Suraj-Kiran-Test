@@ -217,7 +217,7 @@
     el("reportStockBody").innerHTML=products.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku||"—")+'</td><td>'+esc(p.grams||p.weight_grams||"—")+' g</td><td><strong>'+esc(p.stock_quantity)+'</strong></td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td></tr>').join("")||'<tr><td colspan="5">No products found.</td></tr>';
     el("reportMovementBody").innerHTML=movements.map(m=>{
       const p=productsCache.find(x=>x.id===m.product_id),n=Number(m.quantity_change)||0;
-      return '<tr><td>'+esc(new Date(m.created_at).toLocaleString("en-IN"))+'</td><td>'+esc(p?.name||"Unknown product")+'</td><td>'+esc(p?.sku||"—")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason)+'</td></tr>';
+      return '<tr><td>'+esc(new Date(m.created_at).toLocaleString("en-IN"))+'</td><td>'+esc(p?.name||"Unknown product")+'</td><td>'+esc(m.sku||p?.sku||"—")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason)+'</td></tr>';
     }).join("")||'<tr><td colspan="5">No stock movements match these filters.</td></tr>';
     el("reportMovementCaption").textContent=movements.length+" matching record(s)";
     el("inventoryReportStatus").textContent="Showing "+products.length+" product(s) and "+movements.length+" matching stock movement(s).";
@@ -230,7 +230,8 @@
     if(productsCache.some(p=>p.id===previous))select.value=previous;
     const rows=[];let start=0,batch;
     do{
-      const result=await db.from("stock_movements").select("product_id,quantity_change,reason,created_at,sku,pack_grams").order("created_at",{ascending:false}).range(start,start+999);
+      let result=await db.from("stock_movements").select("product_id,quantity_change,reason,created_at,sku,pack_grams").order("created_at",{ascending:false}).range(start,start+999);
+      if(result.error && /sku|pack_grams|column .*does not exist/i.test(result.error.message||""))result=await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).range(start,start+999);
       if(result.error){status.textContent="Could not load stock movements: "+result.error.message;inventoryMovementsCache=[];renderInventoryReport();return;}
       batch=result.data||[];rows.push(...batch);start+=batch.length;
     }while(batch.length===1000);
@@ -354,7 +355,8 @@
       productsCache = (products.data || []).map(p=>({...p,price_basis_grams:p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100))}));
       renderProducts();
     }
-    const movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at,sku,pack_grams").order("created_at",{ascending:false}).limit(5);
+    let movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at,sku,pack_grams").order("created_at",{ascending:false}).limit(5);
+    if(movements.error && /sku|pack_grams|column .*does not exist/i.test(movements.error.message||""))movements=await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).limit(5);
     if (movements.error) {
       el("movementsBody").innerHTML = '<tr><td colspan="4">History unavailable.</td></tr>';
       el("movementsError").hidden = false; el("movementsError").textContent = movements.error.message;
