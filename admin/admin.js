@@ -230,11 +230,6 @@
     el("reportZeroCount").textContent=products.filter(p=>(Number(p.stock_quantity)||0)===0).length;
     el("reportMovementCount").textContent=movements.length;
     el("reportStockBody").innerHTML=products.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku||"—")+'</td><td>'+esc(p.grams||p.weight_grams||"—")+' g</td><td><strong>'+esc(p.stock_quantity)+'</strong></td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td></tr>').join("")||'<tr><td colspan="5">No products found.</td></tr>';
-    el("reportMovementBody").innerHTML=movements.map(m=>{
-      const p=productsCache.find(x=>x.id===m.product_id),n=Number(m.quantity_change)||0;
-      return '<tr><td>'+esc(new Date(m.created_at).toLocaleString("en-IN"))+'</td><td>'+esc(p?.name||"Unknown product")+'</td><td>'+esc(m.sku||p?.sku||"—")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason)+'</td></tr>';
-    }).join("")||'<tr><td colspan="5">No stock movements match these filters.</td></tr>';
-    el("reportMovementCaption").textContent=movements.length+" matching record(s)";
     el("inventoryReportStatus").textContent="Showing "+products.length+" product(s) and "+movements.length+" matching stock movement(s).";
   }
   async function loadInventoryReport() {
