@@ -3,10 +3,10 @@
    SURAJ KIRAN — WEBSITE JAVASCRIPT
    ========================================== */
 
-const WHATSAPP_NUMBER = "919942995694";
 const CART_KEY = "surajKiranCart";
+const COD_CHARGE = 40;
 
-const PRODUCTS = [
+let PRODUCTS = [
   {
     id: "premium-chai",
     name: "Premium Chai",
@@ -116,6 +116,49 @@ const PRODUCTS = [
   }
 ];
 
+window.SURAJ_PRODUCTS = PRODUCTS;
+
+/* LOAD THE LIVE CATALOGUE FROM SUPABASE; KEEP THE BUILT-IN CATALOGUE AS A SAFE FALLBACK. */
+async function loadProductsFromSupabase() {
+  const cfg = window.SURAJ_SUPABASE_CONFIG;
+  if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) return;
+  try {
+    const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
+    let { data, error } = await db.from("products")
+      .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
+      .eq("is_active", true)
+      .order("name", { ascending: true });
+    if (error && /price_basis_grams/i.test(error.message || "")) {
+      ({ data, error } = await db.from("products")
+        .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
+        .eq("is_active", true)
+        .order("name", { ascending: true }));
+    }
+    if (error) throw error;
+    if (!Array.isArray(data) || !data.length) return;
+    PRODUCTS = data.map(row => ({
+      id: row.slug || row.id,
+      dbId: row.id,
+      name: row.name,
+      category: row.category || "",
+      price: Number(row.price),
+      priceBasisGrams: Number(row.price_basis_grams || (row.slug==="premium-chai"?1000:(row.grams||row.weight_grams||100))),
+      sizes: Array.isArray(row.sizes) && row.sizes.length ? row.sizes.map(Number) : undefined,
+      unit: row.unit || undefined,
+      grams: row.grams ? Number(row.grams) : Number(row.weight_grams),
+      images: Array.isArray(row.images) ? row.images : (row.image_url ? [row.image_url] : []),
+      sizeImages: row.size_images && typeof row.size_images === "object" ? row.size_images : {},
+      desc: row.short_description || row.description || "",
+      description: row.description || "",
+      highlights: Array.isArray(row.highlights) ? row.highlights : [],
+      inStock: row.in_stock !== false && Number(row.stock_quantity || 0) > 0
+    }));
+    window.SURAJ_PRODUCTS = PRODUCTS;
+  } catch (error) {
+    console.warn("Supabase catalogue unavailable; using the built-in catalogue.", error);
+  }
+}
+
 /* HELPERS */
 
 function rupees(amount) {
@@ -139,51 +182,77 @@ function getProduct(id) {
   return PRODUCTS.find(p => p.id === id);
 }
 
+function uniqueImages(values) {
+  const seen=new Set();
+  return (Array.isArray(values)?values:[]).filter(value=>{
+    const url=String(value||"").trim();
+    if(!url||seen.has(url))return false;
+    seen.add(url);
+    return true;
+  });
+}
+
 function imagesOf(product, grams) {
-  if (product.id === "premium-chai") {
-    const back = "premium_chai_back.png";
+  const primary = product.images?.[0] || product.image || "";
+  const general = product.images || (product.image ? [product.image] : []);
+  const sizeSpecific = product.sizeImages?.[String(Number(grams))];
 
-    if (Number(grams) === 500) {
-      return [
-        "Suraj_Kiran_2x250g.png",
-        back,
-        "suraj_kiran_2x250g_disclaimer.jpg"
-      ];
-    }
-
-    if (Number(grams) === 1000) {
-      return [
-        "premium_chai_1kg.jpg",
-        back,
-        "premium_chai_1kg_disclaimer.jpg"
-      ];
-    }
-
-    return ["premium_chai_front.webp", back];
+  if (Array.isArray(sizeSpecific) && sizeSpecific.length) {
+    return uniqueImages([primary, ...sizeSpecific, ...general]);
+  }
+  if (typeof sizeSpecific === "string" && sizeSpecific) {
+    return uniqueImages([primary, sizeSpecific, ...general]);
   }
 
-  return product.images || (product.image ? [product.image] : []);
+  if (product.id === "premium-chai") {
+    const back = "premium_chai_back.png";
+    let packImages;
+    if (Number(grams) === 500) {
+      packImages = ["Suraj_Kiran_2x250g.png", back, "suraj_kiran_2x250g_disclaimer.jpg"];
+    } else if (Number(grams) === 1000) {
+      packImages = ["premium_chai_1kg.jpg", back, "premium_chai_1kg_disclaimer.jpg"];
+    } else {
+      packImages = ["premium_chai_front.webp", back];
+    }
+    return uniqueImages([primary, ...packImages]);
+  }
+
+  return uniqueImages([primary, ...general]);
 }
 
 function defaultGrams(product) {
-  return product.sizes
-    ? (product.id === "premium-chai" ? 250 : 1000)
-    : product.grams;
+  return product.sizes?.length
+    ? Number(product.sizes[0])
+    : fixedPackGrams(product);
 }
 
 function packLabel(grams) {
-  return grams === 1000 ? "1kg" : grams + "g";
+  const value = Number(grams);
+  if (value >= 1000) {
+    const kg = value / 1000;
+    return (Number.isInteger(kg) ? kg : String(Number(kg.toFixed(2)))) + "kg";
+  }
+  return value + "g";
 }
 
 function priceFor(product, grams) {
   if (!product.sizes) return product.price;
-  return Number((product.price * grams / 1000).toFixed(2));
+  const basis=Number(product.priceBasisGrams||product.price_basis_grams||(product.id==="premium-chai"?1000:(product.grams||100)));
+  return Number((product.price * grams / basis).toFixed(2));
+}
+
+function fixedPackGrams(product) {
+  const explicit = Number(product.grams || product.weight_grams || 0);
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const unitMatch = String(product.unit || "").match(/(\d+(?:\.\d+)?)\s*(kg|g)/i);
+  if (unitMatch) return Number(unitMatch[1]) * (/kg/i.test(unitMatch[2]) ? 1000 : 1);
+  return Number(product.priceBasisGrams || product.price_basis_grams || 100);
 }
 
 function displayPrice(product) {
-  return product.sizes
-    ? rupees(product.price) + "/kg"
-    : rupees(product.price) + "/" + product.unit;
+  if (!product.sizes?.length) return rupees(product.price) + "/" + packLabel(fixedPackGrams(product));
+  const basis = Number(product.priceBasisGrams || product.price_basis_grams || (product.id === "premium-chai" ? 1000 : (product.grams || 100)));
+  return rupees(product.price) + "/" + packLabel(basis);
 }
 
 function productUrl(product) {
@@ -209,8 +278,8 @@ function saveCart(cart) {
 function cartGrams(item, product) {
   const grams = Number(item.grams);
 
-  if (product.sizes) {
-    return product.sizes.includes(grams) ? grams : 1000;
+  if (product.sizes?.length) {
+    return product.sizes.includes(grams) ? grams : defaultGrams(product);
   }
 
   return product.grams;
@@ -226,36 +295,18 @@ function updateCount() {
   });
 }
 
-function add(id, grams, quantity = 1) {
-  const product = getProduct(id);
-  if (!product) return;
-  if (product.inStock === false) {
-    showToast(product.name + " is currently out of stock");
-    return;
-  }
-
-  const selectedGrams = product.sizes &&
-    product.sizes.includes(Number(grams))
-    ? Number(grams)
-    : defaultGrams(product);
-
-  const qty = Math.max(1, Math.floor(Number(quantity) || 1));
-  const cart = getCart();
-
-  const existing = cart.find(item =>
-    item.id === id &&
-    cartGrams(item, product) === selectedGrams
-  );
-
-  if (existing) {
-    existing.qty = (Number(existing.qty) || 0) + qty;
-    existing.grams = selectedGrams;
-  } else {
-    cart.push({ id, grams: selectedGrams, qty });
-  }
-
+// Pack-size SKU mapping is intentionally restricted to the admin order view.
+function add(id,grams,quantity=1) {
+  const product=getProduct(id);if(!product)return;
+  if(product.inStock===false){showToast(product.name+" is currently out of stock");return;}
+  const selectedGrams=product.sizes&&product.sizes.includes(Number(grams))?Number(grams):defaultGrams(product);
+  const qty=Math.max(1,Math.floor(Number(quantity)||1));
+  const cart=getCart();
+  const existing=cart.find(item=>item.id===id&&cartGrams(item,product)===selectedGrams);
+  if(existing)existing.qty=(Number(existing.qty)||0)+qty;
+  else cart.push({id,grams:selectedGrams,qty});
   saveCart(cart);
-  showToast(product.name + " added to bag");
+  showToast(product.name+" added to bag");
 }
 
 function showToast(message) {
@@ -433,7 +484,11 @@ function renderProducts() {
   const featured = document.getElementById("featuredProducts");
 
   if (featured) {
-    featured.innerHTML = PRODUCTS.slice(0, 3).map(card).join("");
+    const homeFeaturedOrder = ["premium-chai", "butterfly-pea", "green-tea"];
+    const featuredProducts = homeFeaturedOrder
+      .map(id => PRODUCTS.find(product => product.id === id))
+      .filter(Boolean);
+    featured.innerHTML = featuredProducts.map(card).join("");
   }
 
   const all = document.getElementById("allProducts");
@@ -483,7 +538,66 @@ function renderProductDetails() {
     return;
   }
 
-  document.title = product.name + " | Suraj Kiran";
+  document.title = product.name + " | Suraj Kiran Tea";
+
+  const productDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
+  const productCanonical = "https://surajkiran.in/product.html?id=" + encodeURIComponent(product.id);
+  const productImage = imagesOf(product, defaultGrams(product))[0] || "Logo.png";
+  const absoluteProductImage = new URL(productImage, "https://surajkiran.in/").href;
+  const productPrice = priceFor(product, defaultGrams(product));
+
+  function setSeoMeta(name, content, property = false) {
+    const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`;
+    let element = document.head.querySelector(selector);
+    if (!element) {
+      element = document.createElement("meta");
+      element.setAttribute(property ? "property" : "name", name);
+      document.head.appendChild(element);
+    }
+    element.setAttribute("content", content);
+  }
+
+  setSeoMeta("description", productDescription);
+  setSeoMeta("robots", "index,follow,max-image-preview:large");
+  setSeoMeta("og:type", "product", true);
+  setSeoMeta("og:site_name", "Suraj Kiran Tea", true);
+  setSeoMeta("og:title", product.name + " | Suraj Kiran Tea", true);
+  setSeoMeta("og:description", productDescription, true);
+  setSeoMeta("og:url", productCanonical, true);
+  setSeoMeta("og:image", absoluteProductImage, true);
+  let canonicalLink = document.head.querySelector('link[rel="canonical"]');
+  if (!canonicalLink) {
+    canonicalLink = document.createElement("link");
+    canonicalLink.rel = "canonical";
+    document.head.appendChild(canonicalLink);
+  }
+  canonicalLink.href = productCanonical;
+
+  let productSchema = document.getElementById("surajProductSchema");
+  if (!productSchema) {
+    productSchema = document.createElement("script");
+    productSchema.id = "surajProductSchema";
+    productSchema.type = "application/ld+json";
+    document.head.appendChild(productSchema);
+  }
+  productSchema.textContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: productDescription,
+    image: [absoluteProductImage],
+    category: product.category,
+    brand: { "@type": "Brand", name: "Suraj Kiran Tea" },
+    offers: {
+      "@type": "Offer",
+      url: productCanonical,
+      priceCurrency: "INR",
+      price: productPrice,
+      availability: product.inStock === false
+        ? "https://schema.org/OutOfStock"
+        : "https://schema.org/InStock"
+    }
+  });
 
   const sizesHtml = product.sizes
     ? `
@@ -501,7 +615,7 @@ function renderProductDetails() {
     `
     : `
       <div class="detail-fixed-pack">
-        Pack Size: <strong>${product.unit}</strong>
+        Pack Size: <strong>${packLabel(fixedPackGrams(product))}</strong>
       </div>
     `;
 
@@ -577,6 +691,8 @@ function renderProductDetails() {
     </div>
   `;
 
+  if (window.SurajProductReviews?.init) void window.SurajProductReviews.init(product);
+
   const pack = document.getElementById("detailPack");
 
   if (pack) {
@@ -585,35 +701,28 @@ function renderProductDetails() {
 
       document.getElementById("detailPrice").textContent = rupees(price);
 
-      if (product.id === "premium-chai") {
-        const galleryColumn = container.querySelector(".detail-gallery-column");
-
-        if (galleryColumn) {
-          galleryColumn.innerHTML = galleryHtml(
-            product,
-            true,
-            Number(pack.value)
-          );
-        }
+      const galleryColumn = container.querySelector(".detail-gallery-column");
+      if (galleryColumn) {
+        galleryColumn.innerHTML = galleryHtml(
+          product,
+          true,
+          Number(pack.value)
+        );
       }
     });
   }
+
+  // Keep the customer's selected pack size and quantity unchanged.
+  // Premium Chai SKU/dispatch mapping is handled separately at order creation.
 }
 
 /* CART PAGE */
 
-function changeCartQuantity(index, difference) {
-  const cart = getCart();
-  if (!cart[index]) return;
-
-  cart[index].qty = (Number(cart[index].qty) || 1) + difference;
-
-  if (cart[index].qty <= 0) {
-    cart.splice(index, 1);
-  }
-
-  saveCart(cart);
-  renderCart();
+function changeCartQuantity(index,difference) {
+  const cart=getCart();if(!cart[index])return;
+  cart[index].qty=(Number(cart[index].qty)||1)+difference;
+  if(cart[index].qty<=0)cart.splice(index,1);
+  saveCart(cart);renderCart();
 }
 
 function removeCartItem(index) {
@@ -731,155 +840,130 @@ function renderCart() {
   const totalElement = document.getElementById("cartTotal");
 
   if (totalElement) {
-    totalElement.textContent = rupees(summary.total);
+    totalElement.textContent = rupees(summary.total + (summary.lines.length ? COD_CHARGE : 0));
+  const subtotalElement = document.getElementById("cartSubtotal");
+  if (subtotalElement) subtotalElement.textContent = rupees(summary.total);
+  const codElement = document.getElementById("codCharge");
+  if (codElement) codElement.textContent = summary.lines.length ? rupees(COD_CHARGE) : rupees(0);
   }
 
   ensureCheckout(summary.lines.length > 0);
 }
 
-/* WHATSAPP CHECKOUT */
+/* SIMPLE GUEST CHECKOUT — details are remembered on this device */
 
 function ensureCheckout(hasItems) {
   const cartItems = document.getElementById("cartItems");
   if (!cartItems) return;
-
   let checkout = document.getElementById("skCheckout");
-
   if (!checkout) {
     checkout = document.createElement("div");
     checkout.id = "skCheckout";
     checkout.className = "form-card sk-checkout";
-
     checkout.innerHTML = `
-      <h2>Delivery Details</h2>
-
-      <p>
-        Enter your details to prepare your order on WhatsApp.
-      </p>
-
-      <form id="whatsappOrderForm">
-        <label>
-          Full Name
-          <input
-            type="text"
-            id="customerName"
-            required
-            maxlength="100"
-            autocomplete="name"
-            placeholder="Your full name"
-          >
-        </label>
-
-        <label>
-          Mobile Number
-          <input
-            type="tel"
-            id="customerMobile"
-            required
-            pattern="[0-9]{10}"
-            maxlength="10"
-            inputmode="numeric"
-            placeholder="10-digit mobile number"
-          >
-        </label>
-
-        <label>
-          Delivery Address
-          <textarea
-            id="customerAddress"
-            required
-            rows="3"
-            maxlength="500"
-            placeholder="House, street, area, city and state"
-          ></textarea>
-        </label>
-
-        <label>
-          PIN Code
-          <input
-            type="text"
-            id="customerPin"
-            required
-            pattern="[0-9]{6}"
-            maxlength="6"
-            inputmode="numeric"
-            placeholder="6-digit PIN code"
-          >
-        </label>
-
-        <button type="submit" class="btn btn-primary full">
-          Continue to WhatsApp
-        </button>
-
-        <p class="small muted">
-          Your order is not placed automatically.
-          Please review the message and press Send in WhatsApp.
-          Availability, delivery charges and payment will
-          be confirmed by our team.
-        </p>
+      <h2>Cash on Delivery Checkout</h2>
+      <p>Cash on Delivery only. A fixed ₹40 COD charge is added to every order. Online payment is currently unavailable.</p>
+      <form id="skCustomerForm">
+        <label>Full Name<input id="customerName" type="text" required maxlength="100" autocomplete="name" placeholder="Your full name"></label>
+        <label>Mobile Number<input id="customerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
+        <label>Email Address<input id="customerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+        <label>Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
+        <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
+        <label class="small"><input id="saveCustomerDetails" type="checkbox"> Save my details on this device for my next order</label>
+        <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
+        <p class="small muted">Payment method: Cash on Delivery. Please pay the order amount in cash when it is delivered.</p>
       </form>
+      <div id="skOrderSuccess" hidden role="status"></div>
+      <p id="skCheckoutMessage" class="small muted" role="status" aria-live="polite"></p>
     `;
-
     cartItems.insertAdjacentElement("afterend", checkout);
+    const cfg = window.SURAJ_SUPABASE_CONFIG;
+    const message = checkout.querySelector("#skCheckoutMessage");
+    const form = checkout.querySelector("#skCustomerForm");
+    const success = checkout.querySelector("#skOrderSuccess");
+    const savedKey = "surajKiranCustomerDetails";
+    try {
+      const saved = JSON.parse(localStorage.getItem(savedKey) || "null");
+      if (saved && typeof saved === "object") {
+        checkout.querySelector("#customerName").value = saved.name || "";
+        checkout.querySelector("#customerMobile").value = saved.mobile || "";
+        checkout.querySelector("#customerEmail").value = saved.email || "";
+        checkout.querySelector("#customerAddress").value = saved.address || "";
+        checkout.querySelector("#customerPin").value = saved.pin || "";
+      }
+    } catch (_) {}
 
-    checkout.querySelector("#whatsappOrderForm")
-      .addEventListener("submit", placeWhatsAppOrder);
+    if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) {
+      message.textContent = "Checkout is temporarily unavailable. Please contact us on WhatsApp.";
+      checkout.querySelector("#skPlaceOrder").disabled = true;
+      return;
+    }
+    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const summary = cartSummary();
+      if (!summary.lines.length) { message.textContent = "Your shopping bag is empty."; return; }
+      const name = checkout.querySelector("#customerName").value.trim();
+      const mobile = checkout.querySelector("#customerMobile").value.trim();
+      const email = checkout.querySelector("#customerEmail").value.trim().toLowerCase();
+      const address = checkout.querySelector("#customerAddress").value.trim();
+      const pin = checkout.querySelector("#customerPin").value.trim();
+      if (name.length < 2 || !/^[0-9]{10}$/.test(mobile) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || address.length < 8 || !/^[0-9]{6}$/.test(pin)) {
+        message.textContent = "Please check your name, 10-digit mobile, email, full address and 6-digit PIN code.";
+        return;
+      }
+      const button = checkout.querySelector("#skPlaceOrder");
+      button.disabled = true;
+      button.textContent = "Placing order…";
+      message.textContent = "Please wait while we securely save your order.";
+      const items = summary.lines.map(line => ({slug:line.product.id, grams:line.grams, quantity:line.qty}));
+      const {data,error} = await db.rpc("create_guest_customer_order", {
+        p_customer_name:name, p_phone:mobile, p_customer_email:email,
+        p_full_address:address, p_postal_code:pin, p_items:items
+      });
+      button.disabled = false;
+      button.textContent = "Place Order";
+      if (error) {
+        message.textContent = "We could not place your order: " + error.message;
+        return;
+      }
+      const shouldSave = checkout.querySelector("#saveCustomerDetails").checked;
+      if (shouldSave) {
+        localStorage.setItem(savedKey, JSON.stringify({name,mobile,email,address,pin}));
+      } else {
+        localStorage.removeItem(savedKey);
+      }
+      const placedSubtotal = summary.total;
+      const placedCodCharge = COD_CHARGE;
+      const placedTotal = placedSubtotal + placedCodCharge;
+      localStorage.removeItem(CART_KEY);
+      updateCount();
+      renderCart();
+      // Keep the checkout wrapper visible so the success message and Order ID can be shown after the cart is cleared.
+      checkout.style.display = "";
+      const subtotalElement = document.getElementById("cartSubtotal");
+      const codElement = document.getElementById("codCharge");
+      const totalElement = document.getElementById("cartTotal");
+      if (subtotalElement) subtotalElement.textContent = rupees(placedSubtotal);
+      if (codElement) codElement.textContent = rupees(placedCodCharge);
+      if (totalElement) totalElement.textContent = rupees(placedTotal);
+      const cartItemsElement = document.getElementById("cartItems");
+      const summaryElement = document.querySelector(".summary");
+      if (cartItemsElement) cartItemsElement.hidden = true;
+      if (summaryElement) summaryElement.hidden = false;
+      form.hidden = true;
+      success.hidden = false;
+      success.innerHTML =
+        "<h3>Thank you! Your order has been received.</h3>" +
+        "<p>Your Order ID: <strong>" + escapeHtml(data) + "</strong></p>" +
+        "<p>Keep this Order ID for your records. To view or manage this order later, use Ask Suraj and verify this email address.</p>" +
+        "<a class='btn btn-primary' href='my-orders.html'>Track your order</a> " +
+        "<a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
+      message.textContent = "";
+    });
   }
-
   checkout.style.display = hasItems ? "" : "none";
-}
-
-function placeWhatsAppOrder(event) {
-  event.preventDefault();
-
-  const summary = cartSummary();
-
-  if (!summary.lines.length) {
-    alert("Your shopping bag is empty.");
-    return;
-  }
-
-  const name = document.getElementById("customerName").value.trim();
-  const mobile = document.getElementById("customerMobile").value.trim();
-  const address = document.getElementById("customerAddress").value.trim();
-  const pin = document.getElementById("customerPin").value.trim();
-
-  if (!name || !address ||
-      !/^[0-9]{10}$/.test(mobile) ||
-      !/^[0-9]{6}$/.test(pin)) {
-    alert("Please enter valid delivery details.");
-    return;
-  }
-
-  const itemsText = summary.lines.map((line, index) =>
-    (index + 1) + ". " + line.product.name +
-    "\nPack: " + packLabel(line.grams) +
-    "\nQuantity: " + line.qty +
-    "\nPrice: " + rupees(line.subtotal)
-  ).join("\n\n");
-
-  const message = [
-    "Hello Suraj Kiran,",
-    "",
-    "I would like to enquire about placing this order:",
-    "",
-    itemsText,
-    "",
-    "Product Total: " + rupees(summary.total),
-    "",
-    "CUSTOMER DETAILS",
-    "Name: " + name,
-    "Mobile: " + mobile,
-    "Address: " + address,
-    "PIN Code: " + pin,
-    "",
-    "Please confirm availability, delivery charges and payment details."
-  ].join("\n");
-
-  const url = "https://wa.me/" + WHATSAPP_NUMBER +
-    "?text=" + encodeURIComponent(message);
-
-  window.location.href = url;
 }
 
 /* CLICK HANDLERS */
@@ -987,6 +1071,15 @@ function setupNavigation() {
   const menuButton = document.getElementById("menuBtn");
   const mainNav = document.getElementById("mainNav");
 
+  // Add a consistent customer order-history link to the main navigation.
+  if (mainNav && !mainNav.querySelector('[data-my-orders-link]')) {
+    const ordersLink = document.createElement("a");
+    ordersLink.href = "my-orders.html";
+    ordersLink.textContent = "Ask Suraj";
+    ordersLink.dataset.myOrdersLink = "true";
+    mainNav.appendChild(ordersLink);
+  }
+
   if (menuButton && mainNav) {
     menuButton.addEventListener("click", function () {
       mainNav.classList.toggle("open");
@@ -1009,7 +1102,8 @@ function setupNavigation() {
 
 /* INITIALISE WEBSITE */
 
-function initialiseWebsite() {
+async function initialiseWebsite() {
+  await loadProductsFromSupabase();
   renderProducts();
   renderProductDetails();
   renderCart();

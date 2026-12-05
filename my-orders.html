@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,follow">
+<title>Order Status | Suraj Kiran Tea</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+.orders-page{min-height:65vh;padding:58px 0 100px}.orders-wrap{max-width:980px;margin:auto}.orders-panel{background:#fff;border:1px solid var(--line);padding:clamp(22px,4vw,42px);margin:24px 0}.orders-panel h2{font-size:clamp(28px,4vw,40px)}.orders-auth{max-width:520px}.orders-auth label{display:block;font-weight:600;margin:18px 0 8px}.orders-auth input{width:100%;padding:14px;border:1px solid var(--line);margin-top:7px}.orders-message{font-size:14px;color:var(--muted)}.order-card{background:#fff;border:1px solid var(--line);margin:18px 0;padding:22px}.order-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:16px}.order-id{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.order-total{font-weight:700;color:var(--green);font-size:20px}.order-meta{display:flex;gap:24px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:14px 0}.order-status{font-weight:700;color:var(--green)}.status-track{display:flex;gap:6px;margin:20px 0;align-items:center}.status-step{flex:1;text-align:center;font-size:11px;color:#87928b;border-top:4px solid var(--line);padding-top:9px}.status-step.done{border-color:var(--green2);color:var(--green);font-weight:700}.status-step.current{border-color:var(--gold);color:var(--green);font-weight:700}.order-lines{border-top:1px solid var(--line);padding-top:12px}.order-line{display:flex;justify-content:space-between;gap:14px;padding:8px 0;font-size:14px}.order-address{font-size:14px;color:var(--muted);margin-top:14px}.order-cancelled{color:#a33;font-weight:700}.order-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.order-toolbar button{border:1px solid var(--line);background:white;padding:10px 16px;color:var(--green)}@media(max-width:600px){.status-step{font-size:9px}.order-card{padding:16px}.order-line{font-size:13px}}
+.order-product-item{border-bottom:1px solid var(--line);padding:10px 0}.order-product-item:last-child{border-bottom:0}.order-review-form{margin:8px 0 12px;padding:16px;background:#faf9f3;border:1px solid var(--line);border-radius:8px}.order-review-form>strong{display:block;color:var(--green);margin-bottom:3px}.review-hint,.review-form-message{font-size:13px;color:var(--muted);margin:4px 0 10px}.review-star-picker{display:flex;gap:7px;margin:8px 0 14px}.review-star{border:0;background:transparent;padding:2px;color:#b89432;font-size:30px;line-height:1;cursor:pointer}.review-star.selected{color:#b89432}.order-review-form label{display:block;font-size:13px;font-weight:600;margin:12px 0}.order-review-form textarea{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:5px;font:inherit;resize:vertical}.review-upload-label{padding:12px;border:1px dashed #b7b09d;border-radius:6px;background:#fff}.review-upload-label span{display:block;color:var(--green);font-weight:700}.review-upload-label input{display:block;margin:8px 0}.review-upload-label small{display:block;color:var(--muted);font-weight:400}.review-photo-preview{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:6px 0 12px}.review-submitted{margin:10px 0;padding:12px;background:#edf5ed;border-left:3px solid var(--green2);color:var(--green);font-size:14px}.review-gate-note{font-size:12px;margin:8px 0 4px}@media(max-width:600px){.order-review-form{padding:12px}.review-star{font-size:27px}}
+</style>
+</head>
+<body data-page="orders">
+<header class="site-header"><div class="container nav">
+<button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
+<a class="brand" href="index.html"><img src="Logo.png" alt="Suraj Kiran"></a>
+<nav id="mainNav"><a href="index.html">Home</a><a href="products.html">Our Teas</a><a href="about.html">About Us</a><a href="contact.html">Contact</a></nav>
+<div class="nav-actions"><a class="cart-link" href="cart.html">Bag <span id="cartCount">0</span></a></div>
+</div></header>
+<main class="orders-page"><div class="container orders-wrap">
+<span class="eyebrow">ASK SURAJ</span><h1 style="font-size:clamp(40px,6vw,64px)">Order Status.</h1>
+<p>Your orders, updates and delivery progress — all in one place.</p>
+<section id="ordersAuth" class="orders-panel orders-auth">
+<h2>Sign in to view your orders</h2>
+<p class="orders-message">Enter the same email address you used when placing your order. We’ll send you a secure sign-in link.</p>
+<form id="ordersEmailForm"><label for="ordersEmail">Email address</label><input id="ordersEmail" type="email" autocomplete="email" required placeholder="you@example.com"><button class="btn btn-primary full" id="ordersSendLink" type="submit" style="margin-top:18px">Email me a sign-in link</button></form>
+<p id="ordersAuthMessage" class="orders-message" role="status" aria-live="polite"></p>
+</section>
+<section id="ordersContent" hidden>
+<div class="orders-toolbar"><h2 style="margin:0">Your orders</h2><button id="ordersSignOut" type="button">Sign out</button></div>
+<p id="ordersSignedIn" class="orders-message"></p>
+<div id="ordersList" aria-live="polite"></div>
+</section>
+</div></main>
+<footer class="footer"><div class="container footer-grid">
+<div><a class="brand brand-light" href="index.html"><img src="Logo.png" alt="Suraj Kiran"></a><p>Premium tea for everyday moments.</p></div>
+<div><h4>Explore</h4><a href="products.html">Our Teas</a><a href="about.html">About Us</a><a href="contact.html">Contact</a></div>
+<div><h4>Account</h4><a href="my-orders.html">My Orders</a><a href="cart.html">Shopping Bag</a></div>
+<div><h4>Connect</h4><a href="https://wa.me/919942995694">WhatsApp</a><a href="mailto:info@surajkiran.in">Email</a></div>
+</div><div class="container footer-bottom">© 2026 Suraj Kiran. All Rights Reserved.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="app.js?v=15"></script>
+<script src="customer-orders.js?v=7"></script>
+</body></html>

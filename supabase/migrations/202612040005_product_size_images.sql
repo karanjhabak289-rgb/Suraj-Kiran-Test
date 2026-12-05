@@ -1,0 +1,2 @@
+alter table public.products add column if not exists size_images jsonb not null default '{}'::jsonb;
+comment on column public.products.size_images is 'Optional pack-size-specific product images keyed by grams, e.g. {"250":["url"],"500":["url"],"1000":["url"]}';
