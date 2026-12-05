@@ -214,11 +214,31 @@
     const productId=el("reportProduct").value,from=el("reportFrom").value,to=el("reportTo").value;
     const products=productsCache.filter(p=>!productId||p.id===productId);
     const movements=selectedInventoryMovements();
-    const stockRows=products.map(p=>({
-      "Product":p.name,"SKU":p.sku||"","Pack weight (g)":p.grams||p.weight_grams||"",
-      "Current stock (units)":Number(p.stock_quantity)||0,"Visibility":p.is_active?"Active":"Hidden",
-      "Website in-stock flag":p.in_stock===false?"No":"Yes"
-    }));
+    const movementTotals=new Map();
+    movements.forEach(m=>{
+      const key=m.product_id,change=Number(m.quantity_change)||0;
+      const total=movementTotals.get(key)||{stockIn:0,stockOut:0,net:0};
+      if(change>0)total.stockIn+=change;
+      if(change<0)total.stockOut+=Math.abs(change);
+      total.net+=change;
+      movementTotals.set(key,total);
+    });
+    const stockRows=products.map(p=>{
+      const total=movementTotals.get(p.id)||{stockIn:0,stockOut:0,net:0};
+      return {
+        "Product":p.name,"SKU":p.sku||"","Pack weight (g)":p.grams||p.weight_grams||"",
+        "Current stock (units)":Number(p.stock_quantity)||0,
+        "Period stock in (units)":total.stockIn,"Period stock out (units)":total.stockOut,
+        "Period net movement (units)":total.net,"Visibility":p.is_active?"Active":"Hidden",
+        "Website in-stock flag":p.in_stock===false?"No":"Yes"
+      };
+    });
+    const movementSummaryRows=products.map(p=>{
+      const total=movementTotals.get(p.id)||{stockIn:0,stockOut:0,net:0};
+      return {"Product":p.name,"SKU":p.sku||"","Pack weight (g)":p.grams||p.weight_grams||"",
+        "Stock in (units)":total.stockIn,"Stock out (units)":total.stockOut,"Net movement (units)":total.net,
+        "Current stock (units)":Number(p.stock_quantity)||0};
+    });
     const movementRows=movements.map(m=>{
       const p=productsCache.find(x=>x.id===m.product_id);
       return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":p?.sku||"","Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};
@@ -226,9 +246,12 @@
     const wb=XLSX.utils.book_new();
     const summary=XLSX.utils.json_to_sheet(stockRows);
     const history=XLSX.utils.json_to_sheet(movementRows);
-    summary["!cols"]=[{wch:26},{wch:24},{wch:16},{wch:22},{wch:14},{wch:22}];
+    summary["!cols"]=[{wch:26},{wch:24},{wch:16},{wch:22},{wch:24},{wch:25},{wch:28},{wch:14},{wch:22}];
     history["!cols"]=[{wch:22},{wch:26},{wch:24},{wch:18},{wch:60}];
+    const movementSummary=XLSX.utils.json_to_sheet(movementSummaryRows);
+    movementSummary["!cols"]=[{wch:26},{wch:24},{wch:16},{wch:20},{wch:22},{wch:24},{wch:22}];
     XLSX.utils.book_append_sheet(wb,summary,"Stock Summary");
+    XLSX.utils.book_append_sheet(wb,movementSummary,"Period Movement Summary");
     XLSX.utils.book_append_sheet(wb,history,"Stock Movements");
     const meta=[{"Report generated":new Date().toLocaleString("en-IN"),"Product filter":products.length===1?products[0].name:"All products","From date":from||"All","To date":to||"All","Movement rows exported":movementRows.length}];
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(meta),"Report Details");
