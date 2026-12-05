@@ -10,14 +10,12 @@
   let rows=[],items=[];
   function dispatchSku(item){
     const grams=Number(item.pack_grams||0),qty=Math.max(1,Math.floor(Number(item.quantity)||1));
-    if(!/premium chai/i.test(item.product_name||""))return (item.sku||"SKU not recorded")+" × "+qty;
-    if(grams===250&&qty===2)return "SK-CTC-PREMIUM-500G × 1";
-    if(grams===250&&qty===4)return "SK-CTC-PREMIUM-1KG × 1";
-    if(grams===250&&qty===6)return "SK-CTC-PREMIUM-250G × 6";
-    if(grams===500&&qty===2)return "SK-CTC-PREMIUM-1KG × 1";
-    if(grams===500&&qty===4)return "SK-CTC-PREMIUM-1KG × 2";
-    const sku=grams===250?"SK-CTC-PREMIUM-250G":grams===500?"SK-CTC-PREMIUM-500G":grams===1000?"SK-CTC-PREMIUM-1KG":(item.sku||"Pack size not recorded");
-    return sku+" × "+qty;
+    const recordedSku=String(item.sku||"").trim();
+    if(!recordedSku)return "SKU not recorded · quantity "+qty;
+    if(!grams)return recordedSku+" × "+qty+" (pack size not recorded)";
+    const baseSku=recordedSku.replace(/-(?:\\d+G|\\d+KG)$/i,"");
+    const sizeCode=grams%1000===0?(grams/1000)+"KG":grams+"G";
+    return baseSku+"-"+sizeCode+" × "+qty;
   }
   function signedOut(msg=""){login.hidden=false;app.hidden=true;message.textContent=msg;}
   async function verify(session){
