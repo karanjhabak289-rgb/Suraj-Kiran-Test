@@ -1,0 +1,4 @@
+project_id = "lnnpyrwehapizzwkaeyk"
+
+[functions.suraj-ai]
+verify_jwt = false
