@@ -13,7 +13,7 @@
     const recordedSku=String(item.sku||"").trim();
     if(!recordedSku)return "SKU not recorded · quantity "+qty;
     if(!grams)return recordedSku+" × "+qty+" (pack size not recorded)";
-    const baseSku=recordedSku.replace(/-(?:\\d+G|\\d+KG)$/i,"");
+    const baseSku=recordedSku.replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"");
     const sizeCode=grams%1000===0?(grams/1000)+"KG":grams+"G";
     return baseSku+"-"+sizeCode+" × "+qty;
   }
