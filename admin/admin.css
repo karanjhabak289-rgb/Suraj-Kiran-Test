@@ -41,3 +41,10 @@
 .head-actions .admin-nav-link:hover,.head-actions .admin-nav-link:focus-visible{background:#2f6b4f;color:#fff;border-color:#2f6b4f;box-shadow:0 6px 16px #123b2a24;transform:translateY(-1px);outline:none}
 .head-actions .admin-nav-link:active{transform:translateY(0)}
 @media(max-width:760px){.head-actions .admin-nav-link{flex:1 1 160px}}
+
+/* Keep the New Product heading and action button visually grouped */
+.product-section-head{justify-content:flex-start;align-items:center;gap:26px}
+.product-section-head .eyebrow{margin:0 0 6px}
+.product-section-head h2{margin:0}
+@media(max-width:760px){.product-section-head{align-items:center;flex-direction:row;gap:14px}}
+@media(max-width:480px){.product-section-head{justify-content:space-between;gap:10px}.product-section-head h2{font-size:22px}.product-section-head button{padding:10px 12px;font-size:12px;white-space:nowrap}}
