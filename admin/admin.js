@@ -214,6 +214,10 @@
     const productId=el("reportProduct").value,from=el("reportFrom").value,to=el("reportTo").value;
     const products=productsCache.filter(p=>!productId||p.id===productId);
     const movements=selectedInventoryMovements();
+    if(from&&to&&from>to){
+      el("inventoryReportStatus").textContent="Invalid date range: the From date must be on or before the To date.";
+      return;
+    }
     const movementTotals=new Map();
     movements.forEach(m=>{
       const key=m.product_id,change=Number(m.quantity_change)||0;
@@ -225,19 +229,28 @@
     });
     const stockRows=products.map(p=>{
       const total=movementTotals.get(p.id)||{stockIn:0,stockOut:0,net:0};
+      const current=Number(p.stock_quantity)||0;
+      const sinceStart=from?inventoryMovementsCache.filter(m=>m.product_id===p.id&&String(m.created_at||"").slice(0,10)>=from).reduce((sum,m)=>sum+(Number(m.quantity_change)||0),0):null;
+      const opening=from?current-sinceStart:"";
+      const closing=from?opening+total.net:(to?"":"");
       return {
         "Product":p.name,"SKU":p.sku||"","Pack weight (g)":p.grams||p.weight_grams||"",
-        "Current stock (units)":Number(p.stock_quantity)||0,
-        "Period stock in (units)":total.stockIn,"Period stock out (units)":total.stockOut,
-        "Period net movement (units)":total.net,"Visibility":p.is_active?"Active":"Hidden",
-        "Website in-stock flag":p.in_stock===false?"No":"Yes"
+        "Opening stock (derived; units)":opening,"Period stock in (units)":total.stockIn,
+        "Period stock out (units)":total.stockOut,"Net movement (units)":total.net,
+        "Closing stock (derived; units)":closing,"Current stock (units)":current,
+        "Visibility":p.is_active?"Active":"Hidden","Website in-stock flag":p.in_stock===false?"No":"Yes"
       };
     });
     const movementSummaryRows=products.map(p=>{
       const total=movementTotals.get(p.id)||{stockIn:0,stockOut:0,net:0};
+      const current=Number(p.stock_quantity)||0;
+      const sinceStart=from?inventoryMovementsCache.filter(m=>m.product_id===p.id&&String(m.created_at||"").slice(0,10)>=from).reduce((sum,m)=>sum+(Number(m.quantity_change)||0),0):null;
+      const opening=from?current-sinceStart:"";
+      const closing=from?opening+total.net:(to?"":current);
       return {"Product":p.name,"SKU":p.sku||"","Pack weight (g)":p.grams||p.weight_grams||"",
-        "Stock in (units)":total.stockIn,"Stock out (units)":total.stockOut,"Net movement (units)":total.net,
-        "Current stock (units)":Number(p.stock_quantity)||0};
+        "Opening stock (derived; units)":opening,"Stock in (units)":total.stockIn,
+        "Stock out (units)":total.stockOut,"Net movement (units)":total.net,
+        "Closing stock (derived; units)":closing,"Current stock (units)":current};
     });
     const movementRows=movements.map(m=>{
       const p=productsCache.find(x=>x.id===m.product_id);
@@ -246,14 +259,14 @@
     const wb=XLSX.utils.book_new();
     const summary=XLSX.utils.json_to_sheet(stockRows);
     const history=XLSX.utils.json_to_sheet(movementRows);
-    summary["!cols"]=[{wch:26},{wch:24},{wch:16},{wch:22},{wch:24},{wch:25},{wch:28},{wch:14},{wch:22}];
+    summary["!cols"]=[{wch:26},{wch:24},{wch:16},{wch:28},{wch:24},{wch:25},{wch:22},{wch:29},{wch:22},{wch:14},{wch:22}];
     history["!cols"]=[{wch:22},{wch:26},{wch:24},{wch:18},{wch:60}];
     const movementSummary=XLSX.utils.json_to_sheet(movementSummaryRows);
-    movementSummary["!cols"]=[{wch:26},{wch:24},{wch:16},{wch:20},{wch:22},{wch:24},{wch:22}];
+    movementSummary["!cols"]=[{wch:26},{wch:24},{wch:16},{wch:28},{wch:20},{wch:22},{wch:24},{wch:29},{wch:22}];
     XLSX.utils.book_append_sheet(wb,summary,"Stock Summary");
     XLSX.utils.book_append_sheet(wb,movementSummary,"Period Movement Summary");
     XLSX.utils.book_append_sheet(wb,history,"Stock Movements");
-    const meta=[{"Report generated":new Date().toLocaleString("en-IN"),"Product filter":products.length===1?products[0].name:"All products","From date":from||"All","To date":to||"All","Movement rows exported":movementRows.length}];
+    const meta=[{"Report generated":new Date().toLocaleString("en-IN"),"Product filter":products.length===1?products[0].name:"All products","From date":from||"All","To date":to||"All","Movement rows exported":movementRows.length,"Balance note":"Opening/closing balances are derived from current stock and recorded movements from the selected From date. Reconcile historical ledger completeness before relying on derived balances."}];
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(meta),"Report Details");
     XLSX.writeFile(wb,"Suraj-Kiran-Inventory-Report-"+new Date().toISOString().slice(0,10)+".xlsx");
     el("inventoryReportStatus").textContent="Excel report downloaded with Stock Summary, Stock Movements and Report Details sheets.";
