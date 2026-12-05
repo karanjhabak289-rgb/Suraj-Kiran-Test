@@ -35,3 +35,9 @@
 #reportStockBody td{font-size:15px;font-weight:600;padding-top:14px;padding-bottom:14px;color:#263b32}
 #reportStockBody td:nth-child(4){font-size:17px;font-weight:800;color:#123f2d}
 .table-wrap:has(#reportStockBody) th{font-size:11px;font-weight:800;letter-spacing:.07em}
+
+/* Premium deep-green navigation pills for inventory and cash flow */
+.head-actions .admin-nav-link{display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;min-height:48px;border:1px solid #123b2a;border-radius:14px;background:#123b2a;color:#fcf9f0;font-weight:750;text-decoration:none;box-shadow:0 4px 12px #123b2a18;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
+.head-actions .admin-nav-link:hover,.head-actions .admin-nav-link:focus-visible{background:#2f6b4f;color:#fff;border-color:#2f6b4f;box-shadow:0 6px 16px #123b2a24;transform:translateY(-1px);outline:none}
+.head-actions .admin-nav-link:active{transform:translateY(0)}
+@media(max-width:760px){.head-actions .admin-nav-link{flex:1 1 160px}}
