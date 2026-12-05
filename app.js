@@ -746,6 +746,20 @@ function renderProductDetails() {
       }
     });
   }
+
+  const quantityInput = document.getElementById("detailQuantity");
+  if (pack && quantityInput) {
+    quantityInput.addEventListener("input", function () {
+      const quantity = Math.max(1, Math.floor(Number(quantityInput.value) || 1));
+      const convertedPack = matchingPackForQuantity(product, Number(pack.value), quantity);
+      if (!convertedPack) return;
+
+      pack.value = String(convertedPack);
+      quantityInput.value = "1";
+      pack.dispatchEvent(new Event("change", { bubbles: true }));
+      showToast(product.name + " switched to " + packLabel(convertedPack) + " pack");
+    });
+  }
 }
 
 /* CART PAGE */
