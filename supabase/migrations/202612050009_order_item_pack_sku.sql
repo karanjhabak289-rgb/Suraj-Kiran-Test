@@ -111,10 +111,11 @@ BEGIN
     END IF;
 
     v_item_sku := CASE
-      WHEN v_product.slug = 'premium-chai' AND v_grams = 250 THEN 'SK-CTC-PREMIUM-250G'
-      WHEN v_product.slug = 'premium-chai' AND v_grams = 500 THEN 'SK-CTC-PREMIUM-500G'
-      WHEN v_product.slug = 'premium-chai' AND v_grams = 1000 THEN 'SK-CTC-PREMIUM-1KG'
-      ELSE v_product.sku
+      WHEN nullif(btrim(coalesce(v_product.sku, '')), '') IS NULL THEN NULL
+      ELSE regexp_replace(btrim(v_product.sku), '-([0-9]+G|[0-9]+KG)$', '', 'i')
+           || '-' || CASE WHEN v_grams % 1000 = 0
+                          THEN (v_grams / 1000)::text || 'KG'
+                          ELSE v_grams::text || 'G' END
     END;
 
     v_unit_price := round(
@@ -244,10 +245,11 @@ BEGIN
     END IF;
 
     v_item_sku := CASE
-      WHEN v_product.slug = 'premium-chai' AND v_grams = 250 THEN 'SK-CTC-PREMIUM-250G'
-      WHEN v_product.slug = 'premium-chai' AND v_grams = 500 THEN 'SK-CTC-PREMIUM-500G'
-      WHEN v_product.slug = 'premium-chai' AND v_grams = 1000 THEN 'SK-CTC-PREMIUM-1KG'
-      ELSE v_product.sku
+      WHEN nullif(btrim(coalesce(v_product.sku, '')), '') IS NULL THEN NULL
+      ELSE regexp_replace(btrim(v_product.sku), '-([0-9]+G|[0-9]+KG)$', '', 'i')
+           || '-' || CASE WHEN v_grams % 1000 = 0
+                          THEN (v_grams / 1000)::text || 'KG'
+                          ELSE v_grams::text || 'G' END
     END;
 
     v_unit_price := round(
