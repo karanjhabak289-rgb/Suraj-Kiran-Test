@@ -73,16 +73,28 @@
     if(!Number.isFinite(base)||base<0){host.textContent="Enter a valid base price to preview pack prices.";return;}
     const basis=Number(el("productPriceBasis").value); if(!Number.isInteger(basis)||basis<1){host.textContent="Enter a valid reference weight in grams.";return;} host.innerHTML="<strong>Automatic pack prices (₹"+base.toLocaleString("en-IN")+" per "+basis+"g):</strong><br>"+sizes.map(g=>g+"g = ₹"+(base*g/basis).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})).join(" · ");
   }
+  function defaultSizeSku(baseSku,grams) {
+    const base=String(baseSku||"").trim().replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"");
+    if(!base)return "";
+    return base+"-"+(grams%1000===0?(grams/1000)+"KG":grams+"G");
+  }
   function renderSizePhotoFields(existing={}) {
     const host=el("sizePhotoFields");
     const sizes=parsedPackSizes();
     const fixedGrams=Number(el("productGrams").value||el("productWeight").value);
     const photoGrams=sizes.length?sizes:(Number.isInteger(fixedGrams)&&fixedGrams>0?[fixedGrams]:[]);
-    host.innerHTML=photoGrams.map(grams=>'<div class="size-photo-field"><label for="sizePhoto-'+grams+'">'+(sizes.length?grams+'g pack photo':'Fixed pack photo ('+grams+'g)')+'</label><input id="sizePhoto-'+grams+'" data-size-photo-grams="'+grams+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="stock-help">'+(imageList(existing[String(grams)]).length?imageList(existing[String(grams)]).length+' saved image(s)':'No pack-specific image saved')+'</span></div>').join("");
+    const product=productsCache.find(p=>String(p.id)===String(el("productId").value));
+    const sizeSkus=product?.size_skus&&typeof product.size_skus==="object"?product.size_skus:{};
+    const baseSku=el("productSku").value.trim();
+    host.innerHTML=photoGrams.map(grams=>{
+      const sku=sizeSkus[String(grams)]||defaultSizeSku(baseSku,grams);
+      return '<div class="size-photo-field"><div class="size-photo-heading"><label for="sizePhoto-'+grams+'">'+(sizes.length?grams+'g pack images':'Fixed pack images ('+grams+'g)')+'</label><label for="sizeSku-'+grams+'">SKU</label></div><input id="sizeSku-'+grams+'" data-size-sku-grams="'+grams+'" value="'+esc(sku)+'" placeholder="Enter SKU for '+grams+'g pack"><input id="sizePhoto-'+grams+'" data-size-photo-grams="'+grams+'" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="stock-help">'+(imageList(existing[String(grams)]).length?imageList(existing[String(grams)]).length+' saved image(s)':'No pack-specific image saved')+'</span></div>';
+    }).join("");
     updateSizePricePreview();
   }
   const currentSizeImages=()=>productsCache.find(p=>String(p.id)===String(el("productId").value))?.size_images||{};
   el("productSizes").addEventListener("input",()=>renderSizePhotoFields(currentSizeImages()));
+  el("productSku").addEventListener("input",()=>{if(!el("productId").value)renderSizePhotoFields(currentSizeImages());});
   el("productGrams").addEventListener("input",()=>{if(!parsedPackSizes().length)renderSizePhotoFields(currentSizeImages());});
   el("productWeight").addEventListener("input",()=>{if(!parsedPackSizes().length)renderSizePhotoFields(currentSizeImages());});
   el("productPrice").addEventListener("input",updateSizePricePreview);
@@ -301,7 +313,7 @@
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Delivered"),
       db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,cancellation_requested_at,created_at").order("created_at",{ascending:false}),
-      db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true})
+      db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,size_skus,highlights,in_stock").order("name",{ascending:true})
     ]);
     // Backward-compatible fallback: the customer checkout migration may not
     // have been applied yet. Load legacy order columns so the admin can still
@@ -533,6 +545,8 @@
     let images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const photoFiles=Array.from(el("productPhotoFiles").files || []);
     const sizeImages={...(productsCache.find(p=>p.id===id)?.size_images || {})};
+    const sizeSkus={...(productsCache.find(p=>p.id===id)?.size_skus || {})};
+    el("sizePhotoFields").querySelectorAll("[data-size-sku-grams]").forEach(input=>{const grams=input.dataset.sizeSkuGrams;const value=input.value.trim();if(value)sizeSkus[grams]=value;else delete sizeSkus[grams];});
     const sizePhotoFiles=Array.from(el("sizePhotoFields").querySelectorAll("[data-size-photo-grams]")).flatMap(input=>Array.from(input.files||[]).map(file=>({grams:input.dataset.sizePhotoGrams,file})));
     const highlights=el("productHighlights").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const weight=Number(el("productWeight").value), price=Number(el("productPrice").value), priceBasis=Number(el("productPriceBasis").value), stock=Number(el("productStock").value);
@@ -542,7 +556,7 @@
       category:el("productCategory").value.trim()||null,weight_grams:weight,price,price_basis_grams:priceBasis,
       unit:el("productUnit").value.trim()||null,
       grams:el("productGrams").value?Number(el("productGrams").value):null,
-      sizes,images,image_url:images[0]||null,size_images:sizeImages,
+      sizes,images,image_url:images[0]||null,size_images:sizeImages,size_skus:sizeSkus,
       short_description:el("productShort").value.trim()||null,
       description:el("productDescription").value.trim()||null,
       highlights,is_active:el("productActive").checked,in_stock:stock > 0 && el("productInStock").checked
