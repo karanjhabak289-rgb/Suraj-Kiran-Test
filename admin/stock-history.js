@@ -24,7 +24,7 @@
     try{
       [products,movements]=await Promise.all([
         db.from("products").select("id,name,sku,grams,weight_grams,stock_quantity,is_active,in_stock").order("name",{ascending:true}).then(r=>{if(r.error)throw r.error;return r.data||[];}),
-        fetchAll("stock_movements","product_id,quantity_change,reason,created_at","created_at")
+        fetchAll("stock_movements","product_id,quantity_change,reason,created_at,sku,pack_grams","created_at").catch(async error=>{if(/sku|pack_grams|column .*does not exist/i.test(error.message||""))return fetchAll("stock_movements","product_id,quantity_change,reason,created_at","created_at");throw error;})
       ]);
       const sel=$("productFilter"),prev=sel.value;
       sel.innerHTML='<option value="">All products</option>'+products.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");
@@ -62,7 +62,7 @@
       const opening=from?current-netSinceFrom:"";
       return {"Product":p.name,"SKU":p.sku||"","Pack weight (g)":p.grams||p.weight_grams||"","Opening stock (derived units)":opening,"Period stock in":t.in,"Period stock out":t.out,"Net movement":t.net,"Closing stock (derived units)":from?opening+t.net:"","Current stock":current,"Visibility":p.is_active?"Active":"Hidden","Website in-stock":p.in_stock===false?"No":"Yes"};
     });
-    const movementRows=selected.map(m=>{const p=products.find(x=>x.id===m.product_id);return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":p?.sku||"","Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};});
+    const movementRows=selected.map(m=>{const p=products.find(x=>x.id===m.product_id);return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":m.sku||p?.sku||"","Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};});
     const dailyMap=new Map();
     selected.forEach(m=>{const d=day(m.created_at),p=products.find(x=>x.id===m.product_id),key=d+"|"+(p?.name||"Unknown product");const t=dailyMap.get(key)||{"Date":d,"Product":p?.name||"Unknown product","Stock in":0,"Stock out":0,"Net":0};const n=Number(m.quantity_change)||0;if(n>0)t["Stock in"]+=n;if(n<0)t["Stock out"]+=Math.abs(n);t.Net+=n;dailyMap.set(key,t);});
     const wb=XLSX.utils.book_new();
