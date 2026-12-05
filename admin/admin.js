@@ -172,10 +172,15 @@
 
 
   let inventoryMovementsCache = [];
+  function inventoryMovementDay(value) {
+    const d=new Date(value);
+    if(Number.isNaN(d.getTime()))return "";
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  }
   function selectedInventoryMovements() {
     const productId=el("reportProduct").value, from=el("reportFrom").value, to=el("reportTo").value;
     return inventoryMovementsCache.filter(m=>{
-      const day=String(m.created_at||"").slice(0,10);
+      const day=inventoryMovementDay(m.created_at);
       return (!productId||m.product_id===productId)&&(!from||day>=from)&&(!to||day<=to);
     });
   }
@@ -230,7 +235,7 @@
     const stockRows=products.map(p=>{
       const total=movementTotals.get(p.id)||{stockIn:0,stockOut:0,net:0};
       const current=Number(p.stock_quantity)||0;
-      const sinceStart=from?inventoryMovementsCache.filter(m=>m.product_id===p.id&&String(m.created_at||"").slice(0,10)>=from).reduce((sum,m)=>sum+(Number(m.quantity_change)||0),0):null;
+      const sinceStart=from?inventoryMovementsCache.filter(m=>m.product_id===p.id&&inventoryMovementDay(m.created_at)>=from).reduce((sum,m)=>sum+(Number(m.quantity_change)||0),0):null;
       const opening=from?current-sinceStart:"";
       const closing=from?opening+total.net:(to?"":"");
       return {
