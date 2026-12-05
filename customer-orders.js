@@ -26,7 +26,7 @@
       '<strong>Rate this product</strong><p class="review-hint">Your feedback helps other tea lovers.</p>'+
       '<div class="review-star-picker" role="group" aria-label="Choose a rating">'+[1,2,3,4,5].map(n=>'<button type="button" class="review-star" data-star="'+n+'" aria-label="'+n+' star'+(n===1?'':'s')+'" aria-pressed="false">☆</button>').join("")+'</div>'+
       '<input type="hidden" name="rating" value="">'+
-      '<label>Write your review<textarea name="review" minlength="10" maxlength="1500" rows="3" required placeholder="Tell us what you liked about this tea…"></textarea></label>'+
+      '<label>Write your review <span class="review-hint">(optional)</span><textarea name="review" maxlength="1500" rows="3" placeholder="Optional — share a few words, or submit only your star rating."></textarea></label>'+
       '<label class="review-upload-label"><span>＋ Add product photos (up to 3)</span><input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small>JPG, PNG or WebP · Maximum 5 MB per photo</small></label>'+
       '<div class="review-photo-preview" aria-live="polite"></div><button class="btn btn-primary" type="submit">Submit review</button><p class="review-form-message" role="status" aria-live="polite"></p></form>';
   }
@@ -89,7 +89,7 @@
     event.preventDefault();
     const itemId=form.dataset.reviewForm,rating=Number(form.querySelector('[name="rating"]').value),review=form.querySelector('[name="review"]').value.trim(),files=[...form.querySelector('[name="photos"]').files],button=form.querySelector('button[type="submit"]'),status=form.querySelector(".review-form-message");
     if(!rating){status.textContent="Please select a star rating.";return;}
-    if(review.length<10){status.textContent="Please write at least 10 characters.";return;}
+    if(review.length>0&&review.length<10){status.textContent="If you add a comment, please write at least 10 characters. You can also leave it blank and submit only your star rating.";return;}
     if(files.length>3||files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>5*1024*1024)){status.textContent="Choose up to 3 JPG, PNG or WebP photos, each no larger than 5 MB.";return;}
     button.disabled=true;button.textContent="Submitting…";status.textContent="Uploading your review securely…";
     const paths=[];
