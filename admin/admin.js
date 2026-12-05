@@ -473,7 +473,7 @@
     button.disabled=false;button.textContent="Hide items";
     const row=document.createElement("tr");row.id="order-items-"+orderId;
     const cell=document.createElement("td");cell.colSpan=6;
-    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id);const skuDisplay=orderItemSkuDisplay(item,product);const pack=item.pack_grams||product?.weight_grams||product?.grams;return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(skuDisplay)+(pack?' · selected '+esc(pack)+' g':'')+')</span> — '+esc(item.quantity)+' × '+money(item.unit_price)+'</li>';}).join("")+'</ul>':'No item details found.';
+    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id);const skuDisplay=orderItemSkuDisplay(item,product);const pack=item.pack_grams||product?.weight_grams||product?.grams;return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(skuDisplay)+(pack?' · selected '+esc(pack)+' g':'')+')</span> — line total '+money(Number(item.quantity||0)*Number(item.unit_price||0))+'</li>';}).join("")+'</ul>':'No item details found.';
     row.appendChild(cell);button.closest("tr").after(row);
   });
   el("ordersBody").addEventListener("change", async event => {
