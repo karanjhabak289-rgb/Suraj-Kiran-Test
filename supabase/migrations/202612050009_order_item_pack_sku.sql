@@ -1,5 +1,8 @@
 -- Persist the exact Premium Chai pack SKU and pack weight on each order line.
 -- Apply only after reviewing on a disposable/test database. Do not run on production yet.
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS size_skus jsonb NOT NULL DEFAULT '{}'::jsonb;
+
 ALTER TABLE public.order_items
   ADD COLUMN IF NOT EXISTS sku text,
   ADD COLUMN IF NOT EXISTS pack_grams integer;
@@ -83,7 +86,7 @@ BEGIN
     END IF;
 
     SELECT id, name, sku, slug, price, price_basis_grams, grams, weight_grams,
-           sizes, is_active, in_stock, stock_quantity
+           sizes, size_skus, is_active, in_stock, stock_quantity
       INTO v_product
       FROM public.products
       WHERE slug = v_item->>'slug'
@@ -110,13 +113,15 @@ BEGIN
       END IF;
     END IF;
 
-    v_item_sku := CASE
-      WHEN nullif(btrim(coalesce(v_product.sku, '')), '') IS NULL THEN NULL
-      ELSE regexp_replace(btrim(v_product.sku), '-([0-9]+G|[0-9]+KG)$', '', 'i')
-           || '-' || CASE WHEN v_grams % 1000 = 0
-                          THEN (v_grams / 1000)::text || 'KG'
-                          ELSE v_grams::text || 'G' END
-    END;
+    v_item_sku := coalesce(
+      nullif(btrim(coalesce(v_product.size_skus ->> v_grams::text, '')), ''),
+      CASE WHEN nullif(btrim(coalesce(v_product.sku, '')), '') IS NULL THEN NULL
+           ELSE regexp_replace(btrim(v_product.sku), '-([0-9]+G|[0-9]+KG)$', '', 'i')
+                || '-' || CASE WHEN v_grams % 1000 = 0
+                               THEN (v_grams / 1000)::text || 'KG'
+                               ELSE v_grams::text || 'G' END
+      END
+    );
 
     v_unit_price := round(
       v_product.price * v_grams /
@@ -244,13 +249,15 @@ BEGIN
       END IF;
     END IF;
 
-    v_item_sku := CASE
-      WHEN nullif(btrim(coalesce(v_product.sku, '')), '') IS NULL THEN NULL
-      ELSE regexp_replace(btrim(v_product.sku), '-([0-9]+G|[0-9]+KG)$', '', 'i')
-           || '-' || CASE WHEN v_grams % 1000 = 0
-                          THEN (v_grams / 1000)::text || 'KG'
-                          ELSE v_grams::text || 'G' END
-    END;
+    v_item_sku := coalesce(
+      nullif(btrim(coalesce(v_product.size_skus ->> v_grams::text, '')), ''),
+      CASE WHEN nullif(btrim(coalesce(v_product.sku, '')), '') IS NULL THEN NULL
+           ELSE regexp_replace(btrim(v_product.sku), '-([0-9]+G|[0-9]+KG)$', '', 'i')
+                || '-' || CASE WHEN v_grams % 1000 = 0
+                               THEN (v_grams / 1000)::text || 'KG'
+                               ELSE v_grams::text || 'G' END
+      END
+    );
 
     v_unit_price := round(
       v_product.price * v_grams /
