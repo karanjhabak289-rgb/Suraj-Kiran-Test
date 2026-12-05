@@ -317,12 +317,12 @@ function add(id,grams,quantity=1) {
   if(product.inStock===false){showToast(product.name+" is currently out of stock");return;}
   const selectedGrams=product.sizes&&product.sizes.includes(Number(grams))?Number(grams):defaultGrams(product);
   const qty=Math.max(1,Math.floor(Number(quantity)||1));
-  const normalized=normalizePremiumChaiLines(product,selectedGrams,qty),cart=getCart();
-  normalized.forEach(line=>{const existing=cart.find(item=>item.id===id&&cartGrams(item,product)===line.grams);if(existing)existing.qty=(Number(existing.qty)||0)+line.qty;else cart.push({id,grams:line.grams,qty:line.qty});});
+  const cart=getCart();
+  const existing=cart.find(item=>item.id===id&&cartGrams(item,product)===selectedGrams);
+  if(existing)existing.qty=(Number(existing.qty)||0)+qty;
+  else cart.push({id,grams:selectedGrams,qty});
   saveCart(cart);
-  if(product.id==="premium-chai"&&normalized.length>1)showToast("Added as "+normalized.map(line=>packLabel(line.grams)+" × "+line.qty).join(" + "));
-  else if(normalized.length===1&&normalized[0].grams!==selectedGrams)showToast(product.name+" switched to "+packLabel(normalized[0].grams)+" pack");
-  else showToast(product.name+" added to bag");
+  showToast(product.name+" added to bag");
 }
 
 function showToast(message) {
@@ -728,36 +728,16 @@ function renderProductDetails() {
     });
   }
 
-  const quantityInput = document.getElementById("detailQuantity");
-  if (pack && quantityInput) {
-    quantityInput.addEventListener("input", function () {
-      const quantity = Math.max(1, Math.floor(Number(quantityInput.value) || 1));
-      const normalized = normalizePremiumChaiLines(product, Number(pack.value), quantity);
-      if (normalized.length !== 1) return;
-      if (normalized[0].grams === Number(pack.value) && normalized[0].qty === quantity) return;
-      pack.value = String(normalized[0].grams);
-      quantityInput.value = String(normalized[0].qty);
-      pack.dispatchEvent(new Event("change", { bubbles: true }));
-      showToast(product.name + " switched to " + packLabel(normalized[0].grams) + " pack");
-    });
-  }
+  // Keep the customer's selected pack size and quantity unchanged.
+  // Premium Chai SKU/dispatch mapping is handled separately at order creation.
 }
 
 /* CART PAGE */
 
 function changeCartQuantity(index,difference) {
   const cart=getCart();if(!cart[index])return;
-  const item=cart[index],product=getProduct(item.id);
-  item.qty=(Number(item.qty)||1)+difference;
-  if(item.qty<=0)cart.splice(index,1);
-  else if(product?.id==="premium-chai"){
-    const normalized=normalizePremiumChaiLines(product,cartGrams(item,product),item.qty);
-    if(normalized.length>1||(normalized.length===1&&(normalized[0].grams!==cartGrams(item,product)||normalized[0].qty!==item.qty))){
-      cart.splice(index,1);
-      normalized.forEach(line=>{const existing=cart.find(row=>row.id===item.id&&cartGrams(row,product)===line.grams);if(existing)existing.qty+=line.qty;else cart.push({id:item.id,grams:line.grams,qty:line.qty});});
-      showToast("Updated as "+normalized.map(line=>packLabel(line.grams)+" × "+line.qty).join(" + "));
-    }
-  }
+  cart[index].qty=(Number(cart[index].qty)||1)+difference;
+  if(cart[index].qty<=0)cart.splice(index,1);
   saveCart(cart);renderCart();
 }
 
