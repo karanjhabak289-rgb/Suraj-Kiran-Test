@@ -295,6 +295,16 @@ function updateCount() {
   });
 }
 
+function matchingPackForQuantity(product, grams, quantity) {
+  const selectedGrams = Number(grams);
+  const totalGrams = selectedGrams * Math.max(1, Math.floor(Number(quantity) || 1));
+  const sizes = (product.sizes || []).map(Number).filter(size => Number.isFinite(size) && size > 0);
+  const exactLargerPack = sizes
+    .filter(size => size > selectedGrams && size === totalGrams)
+    .sort((a, b) => b - a)[0];
+  return exactLargerPack || null;
+}
+
 function add(id, grams, quantity = 1) {
   const product = getProduct(id);
   if (!product) return;
@@ -308,23 +318,30 @@ function add(id, grams, quantity = 1) {
     ? Number(grams)
     : defaultGrams(product);
 
-  const qty = Math.max(1, Math.floor(Number(quantity) || 1));
-  const cart = getCart();
+  let qty = Math.max(1, Math.floor(Number(quantity) || 1));
+  let finalGrams = selectedGrams;
+  const convertedPack = matchingPackForQuantity(product, selectedGrams, qty);
+  if (convertedPack) {
+    finalGrams = convertedPack;
+    qty = 1;
+    showToast(product.name + " converted to " + packLabel(convertedPack) + " pack");
+  }
 
+  const cart = getCart();
   const existing = cart.find(item =>
     item.id === id &&
-    cartGrams(item, product) === selectedGrams
+    cartGrams(item, product) === finalGrams
   );
 
   if (existing) {
     existing.qty = (Number(existing.qty) || 0) + qty;
-    existing.grams = selectedGrams;
+    existing.grams = finalGrams;
   } else {
-    cart.push({ id, grams: selectedGrams, qty });
+    cart.push({ id, grams: finalGrams, qty });
   }
 
   saveCart(cart);
-  showToast(product.name + " added to bag");
+  if (!convertedPack) showToast(product.name + " added to bag");
 }
 
 function showToast(message) {
@@ -737,10 +754,19 @@ function changeCartQuantity(index, difference) {
   const cart = getCart();
   if (!cart[index]) return;
 
-  cart[index].qty = (Number(cart[index].qty) || 1) + difference;
+  const item = cart[index];
+  const product = getProduct(item.id);
+  item.qty = (Number(item.qty) || 1) + difference;
 
-  if (cart[index].qty <= 0) {
+  if (item.qty <= 0) {
     cart.splice(index, 1);
+  } else if (product) {
+    const convertedPack = matchingPackForQuantity(product, cartGrams(item, product), item.qty);
+    if (convertedPack) {
+      item.grams = convertedPack;
+      item.qty = 1;
+      showToast(product.name + " converted to " + packLabel(convertedPack) + " pack");
+    }
   }
 
   saveCart(cart);
