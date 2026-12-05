@@ -2,17 +2,28 @@
   const $=id=>document.getElementById(id),cfg=window.SURAJ_SUPABASE_CONFIG;
   const login=$("loginPanel"),app=$("historyApp"),msg=$("loginMessage"),btn=$("loginButton");
   if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){msg.textContent="Supabase connection is not configured.";btn.disabled=true;return;}
-  const db=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
+  const db=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const ADMIN_SESSION_KEY="suraj-admin-session-expiry:"+cfg.url;
+  const ADMIN_SESSION_MS=12*60*60*1000;
+  function readAdminExpiry(){try{return Number(localStorage.getItem(ADMIN_SESSION_KEY))||0;}catch(_){return 0;}}
+  function writeAdminExpiry(){try{localStorage.setItem(ADMIN_SESSION_KEY,String(Date.now()+ADMIN_SESSION_MS));return true;}catch(_){return false;}}
+  function clearAdminExpiry(){try{localStorage.removeItem(ADMIN_SESSION_KEY);}catch(_){}}
+  async function expireAdminSession(message="Admin session expired. Please sign in again."){clearAdminExpiry();await db.auth.signOut({scope:"local"});signedOut(message);}
+  function enforceAdminExpiry(){if(!app.hidden&&(!readAdminExpiry()||Date.now()>=readAdminExpiry()))void expireAdminSession();}
+  window.setInterval(enforceAdminExpiry,30000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)enforceAdminExpiry();});
   const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   let products=[],movements=[];
   const day=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?"":[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
   const moneyInt=v=>(Number(v)||0).toLocaleString("en-IN");
   function signedOut(t=""){login.hidden=false;app.hidden=true;msg.textContent=t;}
-  async function verify(session){
+  async function verify(session,justSignedIn=false){
     if(!session?.user){signedOut();return;}
+    if(!justSignedIn&&(!readAdminExpiry()||Date.now()>=readAdminExpiry())){await expireAdminSession("Your 12-hour admin login has expired. Please sign in again.");return;}
     const {data,error}=await db.rpc("is_admin");
-    if(error||data!==true){await db.auth.signOut();signedOut("This account is not authorised.");return;}
-    login.hidden=true;app.hidden=false;$("signedInAs").textContent="Signed in as "+session.user.email;await load();
+    if(error||data!==true){clearAdminExpiry();await db.auth.signOut({scope:"local"});signedOut("This account is not authorised.");return;}
+    if(justSignedIn&&!writeAdminExpiry()){await db.auth.signOut({scope:"local"});signedOut("Secure session storage is unavailable. Please enable browser storage and try again.");return;}
+    login.hidden=true;app.hidden=false;$("signedInAs").textContent="Signed in as "+session.user.email+" · Session expires in 12 hours";await load();
   }
   async function fetchAll(table,select,orderCol){
     let out=[],from=0,batch;
@@ -73,10 +84,10 @@
     XLSX.writeFile(wb,"Suraj-Kiran-Stock-Movement-"+new Date().toISOString().slice(0,10)+".xlsx");
     $("status").textContent="Excel report downloaded · "+selected.length+" movement records.";
   }
-  $("loginForm").addEventListener("submit",async e=>{e.preventDefault();btn.disabled=true;btn.textContent="Signing in…";const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)signedOut("Sign-in failed. Check your details.");else await verify(data.session);btn.disabled=false;btn.textContent="Sign in securely";});
+  $("loginForm").addEventListener("submit",async e=>{e.preventDefault();btn.disabled=true;btn.textContent="Signing in…";const {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)signedOut("Sign-in failed. Check your details.");else await verify(data.session,true);btn.disabled=false;btn.textContent="Sign in securely";});
   $("togglePassword").addEventListener("click",()=>{const p=$("password"),show=p.type==="password";p.type=show?"text":"password";$("togglePassword").textContent=show?"Hide":"Show";});
   $("refresh").addEventListener("click",load);$("export").addEventListener("click",exportExcel);
   ["productFilter","fromDate","toDate"].forEach(id=>$(id).addEventListener("change",render));
-  $("signOut").addEventListener("click",async()=>{await db.auth.signOut();signedOut();});
+  $("signOut").addEventListener("click",async()=>{clearAdminExpiry();await db.auth.signOut({scope:"local"});signedOut();});
   db.auth.getSession().then(({data})=>{if(data.session)verify(data.session);});
 })();
