@@ -59,6 +59,7 @@
     el("productPhotoFiles").value = "";
     el("sizePhotoFields").innerHTML = "";
     el("productId").value = "";
+    el("productTemplateSelect").value = "";
     el("productActive").checked = true;
     el("productInStock").checked = true;
     el("productStock").value = "0";
@@ -70,8 +71,11 @@
   function renderProducts() {
     const body = el("productsBody");
     body.innerHTML = productsCache.length ? productsCache.map(p =>
-      '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku)+'</td><td>'+esc(p.weight_grams)+' g</td><td>'+money(p.price)+'</td><td>'+esc(p.stock_quantity)+'</td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td><td><button type="button" class="secondary edit-button" data-edit-product="'+esc(p.id)+'">Edit</button></td></tr>'
+      '<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku)+'</td><td>'+esc(p.weight_grams)+' g</td><td>'+money(p.price)+'</td><td>'+esc(p.stock_quantity)+'</td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"good":"off")+'</span></td><td><button type="button" class="secondary edit-button" data-edit-product="'+esc(p.id)+'">Edit</button></td></tr>'
     ).join("") : '<tr><td colspan="7">No products found.</td></tr>';
+    const picker=el("productTemplateSelect"),picked=picker.value;
+    picker.innerHTML='<option value="">Add a new product / choose existing product</option>'+productsCache.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+esc(p.weight_grams||p.grams||"—")+' g</option>').join("");
+    if(productsCache.some(p=>p.id===picked))picker.value=picked;
     const stockSelect = el("stockProduct");
     const previous = stockSelect.value;
     stockSelect.innerHTML = '<option value="">Select product</option>' +
@@ -538,11 +542,8 @@
     else { select.dataset.current = nextStatus; await loadDashboard(); }
     select.disabled = false;
   });
-  el("productsBody").addEventListener("click", event => {
-    const button = event.target.closest("[data-edit-product]");
-    if (!button) return;
-    const p = productsCache.find(item => item.id === button.dataset.editProduct);
-    if (!p) return;
+  function loadProductIntoForm(p) {
+    if(!p)return;
     el("productId").value=p.id; el("productName").value=p.name||"";
     el("productSlug").value=p.slug||""; el("productSku").value=p.sku||"";
     el("productCategory").value=p.category||""; el("productWeight").value=p.weight_grams||"";
@@ -558,7 +559,21 @@
     renderImageManager(p);
     el("productActive").checked=!!p.is_active; el("productInStock").checked=p.in_stock!==false;
     el("saveProductButton").textContent="Update product"; el("cancelEditButton").hidden=false;
-    productMessage("Editing "+p.name); el("productName").focus();
+    el("productTemplateSelect").value=p.id;
+    updateSizePricePreview();
+    productMessage("Loaded all saved details for "+p.name+". Change only what is needed.",true);
+    el("productName").focus();
+  }
+  el("productTemplateSelect").addEventListener("change",()=>{
+    const p=productsCache.find(item=>item.id===el("productTemplateSelect").value);
+    if(p)loadProductIntoForm(p);
+    else resetProductForm();
+  });
+  el("productsBody").addEventListener("click", event => {
+    const button = event.target.closest("[data-edit-product]");
+    if (!button) return;
+    const p = productsCache.find(item => item.id === button.dataset.editProduct);
+    if (p)loadProductIntoForm(p);
   });
   el("cancelEditButton").addEventListener("click", resetProductForm);
   el("productForm").addEventListener("submit", async event => {
