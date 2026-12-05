@@ -449,11 +449,11 @@
     const existing=el("order-items-"+orderId);
     if(existing){existing.remove();button.textContent="View items";return;}
     button.disabled=true;button.textContent="Loading…";
-    const {data,error}=await db.from("order_items").select("product_id,product_name,quantity,unit_price").eq("order_id",orderId).order("created_at",{ascending:true});
+    const {data,error}=await db.from("order_items").select("product_id,product_name,quantity,unit_price,sku,pack_grams").eq("order_id",orderId).order("created_at",{ascending:true});
     button.disabled=false;button.textContent="Hide items";
     const row=document.createElement("tr");row.id="order-items-"+orderId;
     const cell=document.createElement("td");cell.colSpan=6;
-    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id);const sku=product?.sku||"SKU unavailable";const pack=product?.weight_grams||product?.grams;return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(sku)+(pack?' · '+esc(pack)+' g':'')+')</span> — '+esc(item.quantity)+' × '+money(item.unit_price)+'</li>';}).join("")+'</ul>':'No item details found.';
+    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id);const sku=item.sku||product?.sku||"SKU unavailable";const pack=item.pack_grams||product?.weight_grams||product?.grams;return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(sku)+(pack?' · '+esc(pack)+' g':'')+')</span> — '+esc(item.quantity)+' × '+money(item.unit_price)+'</li>';}).join("")+'</ul>':'No item details found.';
     row.appendChild(cell);button.closest("tr").after(row);
   });
   el("ordersBody").addEventListener("change", async event => {
