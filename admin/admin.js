@@ -409,7 +409,7 @@
     const payload={
       name:el("productName").value.trim(),slug,sku:el("productSku").value.trim()||null,
       category:el("productCategory").value.trim()||null,weight_grams:weight,price,price_basis_grams:priceBasis,
-      stock_quantity:id?(productsCache.find(p=>p.id===id)?.stock_quantity??0):0,unit:el("productUnit").value.trim()||null,
+      unit:el("productUnit").value.trim()||null,
       grams:el("productGrams").value?Number(el("productGrams").value):null,
       sizes,images,image_url:images[0]||null,size_images:sizeImages,
       short_description:el("productShort").value.trim()||null,
@@ -464,7 +464,7 @@
     }else{
       // Create at zero, then use the audited stock RPC for any opening balance.
       // This ensures opening stock is never written without a stock_movements row.
-      result=await db.from("products").insert(payload).select("id").single();
+      result=await db.from("products").insert({...payload,stock_quantity:0}).select("id").single();
     }
     button.disabled=false;
     if(result.error){productMessage("Could not save: "+result.error.message);return;}
