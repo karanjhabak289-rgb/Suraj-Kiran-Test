@@ -307,7 +307,7 @@
   async function loadDashboard() {
     el("dataStatus").textContent = "Loading secure dashboard data…";
     el("ordersError").hidden = true; el("productsError").hidden = true;
-    const [all,pending,processing,delivered,initialOrders,products] = await Promise.all([
+    let [all,pending,processing,delivered,initialOrders,products] = await Promise.all([
       db.from("orders").select("id",{count:"exact",head:true}),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Pending"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
@@ -315,6 +315,11 @@
       db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,cancellation_requested_at,created_at").order("created_at",{ascending:false}),
       db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,size_skus,highlights,in_stock").order("name",{ascending:true})
     ]);
+    // Keep the admin usable before the per-pack SKU migration is applied.
+    if(products.error && /size_skus|column .*does not exist/i.test(products.error.message||"")){
+      products=await db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,highlights,in_stock").order("name",{ascending:true});
+      if(!products.error)products.data=(products.data||[]).map(p=>({...p,size_skus:{}}));
+    }
     // Backward-compatible fallback: the customer checkout migration may not
     // have been applied yet. Load legacy order columns so the admin can still
     // see orders and update their delivery status.
