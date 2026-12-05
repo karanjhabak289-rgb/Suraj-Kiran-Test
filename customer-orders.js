@@ -13,8 +13,12 @@
   const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
   function statusHtml(status){
     if(status==="Cancelled")return '<p class="order-cancelled">Order cancelled</p>';
-    const current=Math.max(0,stages.indexOf(status));
-    return '<div class="status-track" aria-label="Order status: '+esc(status)+'">'+stages.map((s,i)=>'<div class="status-step '+(i<current?'done':i===current?'current':'')+'">'+(i<current?'✓ ':'')+s+'</div>').join("")+'</div>';
+    if(status==="Returned")return '<p class="order-cancelled">Order returned. Please contact our team if you need assistance.</p>';
+    const aliases={"Confirmed":"Processing","Shipped":"Dispatched","Out for Delivery":"Dispatched"};
+    const normalized=aliases[status]||status;
+    const current=stages.indexOf(normalized);
+    if(current<0)return '<p class="order-status">Current status: '+esc(status||"Pending")+'</p>';
+    return '<div class="status-track" aria-label="Order status: '+esc(normalized)+'">'+stages.map((s,i)=>'<div class="status-step '+(i<current?'done':i===current?'current':'')+'">'+(i<current?'✓ ':'')+s+'</div>').join("")+'</div>';
   }
   async function reviewPanel(item, order) {
     if(order.order_status!=="Delivered" || order.payment_status!=="Paid") return "";
