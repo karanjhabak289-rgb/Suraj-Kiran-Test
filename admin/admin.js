@@ -19,25 +19,13 @@
   const date = v => v ? new Date(v).toLocaleDateString("en-IN") : "—";
   function orderItemSkuDisplay(item, product) {
     const qty=Math.max(1,Math.floor(Number(item.quantity)||1));
-    const isPremium=(product?.slug==="premium-chai" || product?.id==="premium-chai" || /premium chai/i.test(item.product_name||""));
-    if(isPremium){
-      const grams=Number(item.pack_grams||0);
-      if(!grams){
-        const recordedSku=String(item.sku||"");
-        if(recordedSku==="SK-CTC-PREMIUM-250G")return "SK-CTC-PREMIUM-250G × "+qty+" (pack size not verified)";
-        if(recordedSku==="SK-CTC-PREMIUM-500G")return "SK-CTC-PREMIUM-500G × "+qty+" (pack size not verified)";
-        if(recordedSku==="SK-CTC-PREMIUM-1KG")return "SK-CTC-PREMIUM-1KG × "+qty+" (pack size not verified)";
-        return "Pack size not recorded · quantity "+qty;
-      }
-      if(grams===250 && qty===2) return "SK-CTC-PREMIUM-500G × 1";
-      if(grams===250 && qty===4) return "SK-CTC-PREMIUM-1KG × 1";
-      if(grams===250 && qty===6) return "SK-CTC-PREMIUM-250G × 6";
-      if(grams===500 && qty===2) return "SK-CTC-PREMIUM-1KG × 1";
-      if(grams===500 && qty===4) return "SK-CTC-PREMIUM-1KG × 2";
-      const sku=grams===250?"SK-CTC-PREMIUM-250G":grams===500?"SK-CTC-PREMIUM-500G":grams===1000?"SK-CTC-PREMIUM-1KG":(item.sku||product?.sku||"SKU not recorded");
-      return sku+" × "+qty;
-    }
-    return (item.sku||product?.sku||"SKU not recorded")+" × "+qty;
+    const grams=Number(item.pack_grams||0);
+    const recordedSku=String(item.sku||product?.sku||"").trim();
+    if(!recordedSku)return "SKU not recorded · quantity "+qty;
+    if(!grams)return recordedSku+" × "+qty+" (pack size not recorded)";
+    const baseSku=recordedSku.replace(/-(?:\\d+G|\\d+KG)$/i,"");
+    const sizeCode=grams%1000===0?(grams/1000)+"KG":grams+"G";
+    return baseSku+"-"+sizeCode+" × "+qty;
   }
   const orderStates = ["Pending","Processing","Dispatched","Delivered","Returned"];
   let productsCache = [];
