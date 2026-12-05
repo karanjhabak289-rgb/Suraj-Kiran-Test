@@ -102,7 +102,7 @@
       sections.push('<section class="image-size-group"><h4>General gallery</h4><div class="image-manager-grid">'+renderCards(items)+'</div></section>');
     }
     Object.entries(sizeImages)
-      .filter(([grams,value])=>/^\\d+$/.test(String(grams))&&imageList(value).length)
+      .filter(([grams,value])=>/^\d+$/.test(String(grams))&&imageList(value).length)
       .sort((a,b)=>Number(a[0])-Number(b[0]))
       .forEach(([grams,value])=>{
         const items=imageList(value).map((url,index)=>({url,type:"size",grams,index,label:grams+"g pack"}));
