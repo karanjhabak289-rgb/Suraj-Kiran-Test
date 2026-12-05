@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Admin | Suraj Kiran</title><link rel="stylesheet" href="admin.css?v=8"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="admin.js?v=17" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Admin | Suraj Kiran</title><link rel="stylesheet" href="admin.css?v=8"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="admin.js?v=18" defer></script></head>
 <body><main class="shell">
 <section class="panel login-panel" id="loginPanel"><a class="brand" href="../index.html">SURAJ KIRAN <span>ADMIN</span></a><p class="eyebrow">PRIVATE ADMINISTRATION</p><h1>Welcome back.</h1><p class="muted">Sign in with your authorised administrator account.</p><form id="loginForm"><label for="email">Email address</label><input id="email" type="email" autocomplete="username" required><label for="password">Password</label><div class="password-field"><input id="password" type="password" autocomplete="current-password" required><button id="togglePassword" class="secondary" type="button" aria-label="Show password" aria-pressed="false">Show</button></div><button id="loginButton" type="submit">Sign in securely</button><p class="message" id="loginMessage" role="status"></p></form><p class="footnote">Access is checked against your Supabase administrator role.</p></section>
 <section class="dashboard panel" id="dashboardPanel" hidden>
@@ -15,7 +15,7 @@
 <div><label for="productCategory">Category</label><input id="productCategory"></div>
 <div><label for="productWeight">Base weight (grams) *</label><input id="productWeight" type="number" min="1" step="1" required></div>
 <div><label for="productPrice">Price (₹) *</label><input id="productPrice" type="number" min="0" step="0.01" required><p class="stock-help">Enter the price for the reference weight below.</p></div><div><label for="productPriceBasis">Price applies to (grams)</label><input id="productPriceBasis" type="number" min="1" step="1" value="1000" required><p class="stock-help">Example: ₹399 for 100g flower tea = 100. Premium Chai at ₹540/kg = 1000.</p></div>
-<div><label for="productStock">Stock quantity</label><input id="productStock" type="number" min="0" step="1" value="0" required></div>
+<div><label for="productStock">Opening stock quantity</label><input id="productStock" type="number" min="0" step="1" value="0" required><p class="stock-help">For existing products, use Stock adjustment to add or reduce stock. Editing product details will not overwrite the live stock balance.</p></div>
 <div><label for="productUnit">Fixed pack label</label><input id="productUnit" placeholder="100g (leave blank for size options)"></div>
 <div><label for="productGrams">Fixed pack grams</label><input id="productGrams" type="number" min="1" step="1"></div>
 </div>
