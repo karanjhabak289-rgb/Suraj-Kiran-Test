@@ -295,23 +295,7 @@ function updateCount() {
   });
 }
 
-function premiumChaiSku(grams) {
-  const size = Number(grams);
-  return size === 250 ? "SK-CTC-PREMIUM-250G" : size === 500 ? "SK-CTC-PREMIUM-500G" : size === 1000 ? "SK-CTC-PREMIUM-1KG" : "SK-CTC-PREMIUM";
-}
-function normalizePremiumChaiLines(product, grams, quantity) {
-  const size=Number(grams),qty=Math.max(1,Math.floor(Number(quantity)||1));
-  if(product.id!=="premium-chai")return [{grams:size,qty}];
-  if((size===250&&qty===3)||(size===500&&qty===3))return [{grams:size,qty}];
-  let remaining=size*qty;const lines=[];
-  [1000,500,250].forEach(pack=>{if(!(product.sizes||[]).map(Number).includes(pack))return;const count=Math.floor(remaining/pack);if(count>0){lines.push({grams:pack,qty:count});remaining-=count*pack;}});
-  return remaining>0?[{grams:size,qty}]:lines;
-}
-function matchingPackForQuantity(product,grams,quantity) {
-  if(product.id!=="premium-chai")return null;
-  const lines=normalizePremiumChaiLines(product,grams,quantity);
-  return lines.length===1&&lines[0].grams>Number(grams)?lines[0].grams:null;
-}
+// Pack-size SKU mapping is intentionally restricted to the admin order view.
 function add(id,grams,quantity=1) {
   const product=getProduct(id);if(!product)return;
   if(product.inStock===false){showToast(product.name+" is currently out of stock");return;}
