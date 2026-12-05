@@ -230,7 +230,7 @@
     if(productsCache.some(p=>p.id===previous))select.value=previous;
     const rows=[];let start=0,batch;
     do{
-      const result=await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).range(start,start+999);
+      const result=await db.from("stock_movements").select("product_id,quantity_change,reason,created_at,sku,pack_grams").order("created_at",{ascending:false}).range(start,start+999);
       if(result.error){status.textContent="Could not load stock movements: "+result.error.message;inventoryMovementsCache=[];renderInventoryReport();return;}
       batch=result.data||[];rows.push(...batch);start+=batch.length;
     }while(batch.length===1000);
@@ -281,7 +281,7 @@
     });
     const movementRows=movements.map(m=>{
       const p=productsCache.find(x=>x.id===m.product_id);
-      return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":p?.sku||"","Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};
+      return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":m.sku||p?.sku||"","Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};
     });
     const wb=XLSX.utils.book_new();
     const summary=XLSX.utils.json_to_sheet(stockRows);
@@ -354,7 +354,7 @@
       productsCache = (products.data || []).map(p=>({...p,price_basis_grams:p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100))}));
       renderProducts();
     }
-    const movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).limit(5);
+    const movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at,sku,pack_grams").order("created_at",{ascending:false}).limit(5);
     if (movements.error) {
       el("movementsBody").innerHTML = '<tr><td colspan="4">History unavailable.</td></tr>';
       el("movementsError").hidden = false; el("movementsError").textContent = movements.error.message;
