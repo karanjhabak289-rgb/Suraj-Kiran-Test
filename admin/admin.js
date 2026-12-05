@@ -9,7 +9,22 @@
     loginBtn.disabled = true;
     return;
   }
-  const db = window.supabase.createClient(cfg.url, cfg.publishableKey, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } });
+  const db = window.supabase.createClient(cfg.url, cfg.publishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  const ADMIN_SESSION_KEY = "suraj-admin-session-expiry:" + cfg.url;
+  const ADMIN_SESSION_MS = 12 * 60 * 60 * 1000;
+  function readAdminExpiry(){try{return Number(localStorage.getItem(ADMIN_SESSION_KEY))||0;}catch(_){return 0;}}
+  function writeAdminExpiry(){try{localStorage.setItem(ADMIN_SESSION_KEY,String(Date.now()+ADMIN_SESSION_MS));return true;}catch(_){return false;}}
+  function clearAdminExpiry(){try{localStorage.removeItem(ADMIN_SESSION_KEY);}catch(_){}}
+  async function expireAdminSession(message="Admin session expired. Please sign in again."){
+    clearAdminExpiry();
+    await db.auth.signOut({scope:"local"});
+    signedOut(message);
+  }
+  function enforceAdminExpiry(){
+    if(!dash.hidden && (!readAdminExpiry() || Date.now()>=readAdminExpiry()))void expireAdminSession();
+  }
+  window.setInterval(enforceAdminExpiry,30000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)enforceAdminExpiry();});
   const esc = v => String(v ?? "—").replace(/[&<>"']/g, c => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   }[c]));
@@ -431,14 +446,20 @@
     }
   });
 
-  async function verify(session) {
+  async function verify(session, justSignedIn=false) {
     if (!session?.user) { signedOut(); return; }
+    if(!justSignedIn && (!readAdminExpiry() || Date.now()>=readAdminExpiry())){
+      await expireAdminSession("Your 12-hour admin login has expired. Please sign in again.");return;
+    }
     const {data,error} = await db.rpc("is_admin");
     if (error || data !== true) {
-      await db.auth.signOut(); signedOut("This account is not authorised."); return;
+      clearAdminExpiry();await db.auth.signOut({scope:"local"});signedOut("This account is not authorised.");return;
+    }
+    if(justSignedIn && !writeAdminExpiry()){
+      await db.auth.signOut({scope:"local"});signedOut("Secure session storage is unavailable. Please enable browser storage and try again.");return;
     }
     login.hidden = true; dash.hidden = false;
-    el("signedInAs").textContent = "Signed in as " + session.user.email;
+    el("signedInAs").textContent = "Signed in as " + session.user.email + " · Session expires in 12 hours";
     await loadDashboard();
     await loadReviewModeration();
   }
@@ -456,11 +477,11 @@
       email:el("email").value.trim(),password:el("password").value
     });
     if (error) signedOut("Sign-in failed. Check your details.");
-    else await verify(data.session);
+    else await verify(data.session,true);
     loginBtn.disabled = false; loginBtn.textContent = "Sign in securely";
   });
   el("refreshButton").addEventListener("click", loadDashboard);
-  el("signOutButton").addEventListener("click", async () => { await db.auth.signOut(); signedOut(); });
+  el("signOutButton").addEventListener("click", async () => { clearAdminExpiry(); await db.auth.signOut({scope:"local"}); signedOut(); });
   el("ordersBody").addEventListener("click", async event => {
     const cancelButton=event.target.closest("[data-cancel-order]");
     if(cancelButton){
