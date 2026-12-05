@@ -170,6 +170,77 @@
     productMessage(message,true);
   });
 
+
+  let inventoryMovementsCache = [];
+  function selectedInventoryMovements() {
+    const productId=el("reportProduct").value, from=el("reportFrom").value, to=el("reportTo").value;
+    return inventoryMovementsCache.filter(m=>{
+      const day=String(m.created_at||"").slice(0,10);
+      return (!productId||m.product_id===productId)&&(!from||day>=from)&&(!to||day<=to);
+    });
+  }
+  function renderInventoryReport() {
+    const productId=el("reportProduct").value;
+    const products=productsCache.filter(p=>!productId||p.id===productId);
+    const movements=selectedInventoryMovements();
+    el("reportProductCount").textContent=products.length;
+    el("reportStockTotal").textContent=products.reduce((sum,p)=>sum+(Number(p.stock_quantity)||0),0).toLocaleString("en-IN");
+    el("reportZeroCount").textContent=products.filter(p=>(Number(p.stock_quantity)||0)===0).length;
+    el("reportMovementCount").textContent=movements.length;
+    el("reportStockBody").innerHTML=products.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku||"—")+'</td><td>'+esc(p.grams||p.weight_grams||"—")+' g</td><td><strong>'+esc(p.stock_quantity)+'</strong></td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td></tr>').join("")||'<tr><td colspan="5">No products found.</td></tr>';
+    el("reportMovementBody").innerHTML=movements.map(m=>{
+      const p=productsCache.find(x=>x.id===m.product_id),n=Number(m.quantity_change)||0;
+      return '<tr><td>'+esc(new Date(m.created_at).toLocaleString("en-IN"))+'</td><td>'+esc(p?.name||"Unknown product")+'</td><td>'+esc(p?.sku||"—")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason)+'</td></tr>';
+    }).join("")||'<tr><td colspan="5">No stock movements match these filters.</td></tr>';
+    el("reportMovementCaption").textContent=movements.length+" matching record(s)";
+    el("inventoryReportStatus").textContent="Showing "+products.length+" product(s) and "+movements.length+" matching stock movement(s).";
+  }
+  async function loadInventoryReport() {
+    const status=el("inventoryReportStatus");if(!status)return;
+    status.textContent="Loading complete stock movement history…";
+    const select=el("reportProduct"),previous=select.value;
+    select.innerHTML='<option value="">All products</option>'+productsCache.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");
+    if(productsCache.some(p=>p.id===previous))select.value=previous;
+    const rows=[];let start=0,batch;
+    do{
+      const result=await db.from("stock_movements").select("product_id,quantity_change,reason,created_at").order("created_at",{ascending:false}).range(start,start+999);
+      if(result.error){status.textContent="Could not load stock movements: "+result.error.message;inventoryMovementsCache=[];renderInventoryReport();return;}
+      batch=result.data||[];rows.push(...batch);start+=batch.length;
+    }while(batch.length===1000);
+    inventoryMovementsCache=rows;renderInventoryReport();
+  }
+  function exportInventoryExcel() {
+    if(!window.XLSX){el("inventoryReportStatus").textContent="Excel export library did not load. Refresh the page and try again.";return;}
+    const productId=el("reportProduct").value,from=el("reportFrom").value,to=el("reportTo").value;
+    const products=productsCache.filter(p=>!productId||p.id===productId);
+    const movements=selectedInventoryMovements();
+    const stockRows=products.map(p=>({
+      "Product":p.name,"SKU":p.sku||"","Pack weight (g)":p.grams||p.weight_grams||"",
+      "Current stock (units)":Number(p.stock_quantity)||0,"Visibility":p.is_active?"Active":"Hidden",
+      "Website in-stock flag":p.in_stock===false?"No":"Yes"
+    }));
+    const movementRows=movements.map(m=>{
+      const p=productsCache.find(x=>x.id===m.product_id);
+      return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":p?.sku||"","Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};
+    });
+    const wb=XLSX.utils.book_new();
+    const summary=XLSX.utils.json_to_sheet(stockRows);
+    const history=XLSX.utils.json_to_sheet(movementRows);
+    summary["!cols"]=[{wch:26},{wch:24},{wch:16},{wch:22},{wch:14},{wch:22}];
+    history["!cols"]=[{wch:22},{wch:26},{wch:24},{wch:18},{wch:60}];
+    XLSX.utils.book_append_sheet(wb,summary,"Stock Summary");
+    XLSX.utils.book_append_sheet(wb,history,"Stock Movements");
+    const meta=[{"Report generated":new Date().toLocaleString("en-IN"),"Product filter":products.length===1?products[0].name:"All products","From date":from||"All","To date":to||"All","Movement rows exported":movementRows.length}];
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(meta),"Report Details");
+    XLSX.writeFile(wb,"Suraj-Kiran-Inventory-Report-"+new Date().toISOString().slice(0,10)+".xlsx");
+    el("inventoryReportStatus").textContent="Excel report downloaded with Stock Summary, Stock Movements and Report Details sheets.";
+  }
+  el("reportProduct").addEventListener("change",renderInventoryReport);
+  el("reportFrom").addEventListener("change",renderInventoryReport);
+  el("reportTo").addEventListener("change",renderInventoryReport);
+  el("refreshInventoryReport").addEventListener("click",loadInventoryReport);
+  el("exportInventoryExcel").addEventListener("click",exportInventoryExcel);
+
   async function loadDashboard() {
     el("dataStatus").textContent = "Loading secure dashboard data…";
     el("ordersError").hidden = true; el("productsError").hidden = true;
@@ -223,6 +294,7 @@
         return '<tr><td>'+date(m.created_at)+'</td><td>'+esc(p?.name || "Product")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason)+'</td></tr>';
       }).join("") || '<tr><td colspan="4">No stock movements yet.</td></tr>';
     }
+    await loadInventoryReport();
     const errors = [all.error,pending.error,processing.error,delivered.error,orders.error,products.error].filter(Boolean);
     el("dataStatus").textContent = errors.length ? "Some records could not be loaded. Check the displayed errors." : "Dashboard data loaded successfully.";
   }
