@@ -17,7 +17,7 @@
     style:"currency",currency:"INR",maximumFractionDigits:2
   }).format(Number(v)||0);
   const date = v => v ? new Date(v).toLocaleDateString("en-IN") : "—";
-  const orderStates = ["Pending","Processing","Dispatched","Delivered"];
+  const orderStates = ["Pending","Processing","Dispatched","Delivered","Returned"];
   let productsCache = [];
 
   function signedOut(message = "") {
@@ -37,6 +37,7 @@
     el("productActive").checked = true;
     el("productInStock").checked = true;
     el("productStock").value = "0";
+    el("productStock").readOnly = false;
     el("saveProductButton").textContent = "Save product";
     el("cancelEditButton").hidden = true;
     productMessage("");
@@ -361,10 +362,14 @@
     const select = event.target.closest("[data-order-id]");
     if (!select) return;
     const previous = select.dataset.current;
+    const nextStatus = select.value;
+    if (nextStatus === "Dispatched" && !window.confirm("Dispatch this order? Its item quantities will be deducted from current stock exactly once.")) { select.value = previous; return; }
+    if (nextStatus === "Delivered" && !["Dispatched","Delivered"].includes(previous) && !window.confirm("This order has not been marked Dispatched. Marking it Delivered will still deduct its items from stock now. Continue?")) { select.value = previous; return; }
+    if (nextStatus === "Returned" && !window.confirm("Confirm this order was returned? Any stock previously deducted for dispatch will be added back exactly once.")) { select.value = previous; return; }
     select.disabled = true;
-    const {error} = await db.from("orders").update({order_status:select.value}).eq("id",select.dataset.orderId);
+    const {error} = await db.from("orders").update({order_status:nextStatus}).eq("id",select.dataset.orderId);
     if (error) { alert("Order status was not saved: " + error.message); select.value = previous; }
-    else { select.dataset.current = select.value; await loadDashboard(); }
+    else { select.dataset.current = nextStatus; await loadDashboard(); }
     select.disabled = false;
   });
   el("productsBody").addEventListener("click", event => {
@@ -375,7 +380,7 @@
     el("productId").value=p.id; el("productName").value=p.name||"";
     el("productSlug").value=p.slug||""; el("productSku").value=p.sku||"";
     el("productCategory").value=p.category||""; el("productWeight").value=p.weight_grams||"";
-    el("productPrice").value=p.price??""; el("productPriceBasis").value=p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100)); el("productStock").value=p.stock_quantity??0;
+    el("productPrice").value=p.price??""; el("productPriceBasis").value=p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100)); el("productStock").value=p.stock_quantity??0; el("productStock").readOnly=true;
     el("productUnit").value=p.unit||""; el("productGrams").value=p.grams||"";
     el("productSizes").value=Array.isArray(p.sizes)?p.sizes.join(","):"";
     renderSizePhotoFields(p.size_images||{});
@@ -404,7 +409,7 @@
     const payload={
       name:el("productName").value.trim(),slug,sku:el("productSku").value.trim()||null,
       category:el("productCategory").value.trim()||null,weight_grams:weight,price,price_basis_grams:priceBasis,
-      stock_quantity:stock,unit:el("productUnit").value.trim()||null,
+      stock_quantity:id?(productsCache.find(p=>p.id===id)?.stock_quantity??stock):stock,unit:el("productUnit").value.trim()||null,
       grams:el("productGrams").value?Number(el("productGrams").value):null,
       sizes,images,image_url:images[0]||null,size_images:sizeImages,
       short_description:el("productShort").value.trim()||null,
