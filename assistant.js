@@ -27,7 +27,7 @@
   const close=$("button","sk-ai-close","×");close.type="button";close.setAttribute("aria-label","Close assistant");head.append(heading,close);
   const feed=$("div","sk-ai-messages");feed.setAttribute("aria-live","polite");
   const quick=$("div","sk-ai-quick");
-  const form=$("form","sk-ai-form");const input=$("input","sk-ai-input");input.placeholder="Ask me anything about our teas…";input.maxLength=1200;input.autocomplete="off";input.setAttribute("aria-label","Your message");
+  const form=$("form","sk-ai-form");const input=$("input","sk-ai-input");input.placeholder="Ask me anything about our teas…";input.maxLength=1200;input.autocomplete="off";input.setAttribute("aria-label","Your message");input.setAttribute("enterkeyhint","send");input.setAttribute("inputmode","text");
   const send=$("button","sk-ai-send","Send");send.type="submit";form.append(input,send);
   const note=$("div","sk-ai-note","Please don't share OTPs, passwords or payment PINs.");
   panel.append(head,feed,quick,form,note);document.body.append(launcher,panel);
@@ -43,7 +43,7 @@
   function addMessage(role,text){
     const bubble=$("div","sk-ai-msg "+role);linkify(bubble,text);feed.append(bubble);feed.scrollTop=feed.scrollHeight;return bubble;
   }
-  function open(){panel.classList.add("open");launcher.setAttribute("aria-expanded","true");input.focus();}
+  function open(){panel.classList.add("open");launcher.setAttribute("aria-expanded","true");}
   function shut(){panel.classList.remove("open");launcher.setAttribute("aria-expanded","false");launcher.focus();}
   function catalogue(){
     return (Array.isArray(window.SURAJ_PRODUCTS)?window.SURAJ_PRODUCTS:[]).map(p=>({
@@ -187,7 +187,7 @@
       });
       feed.append(group);
     }
-    send.disabled=false;send.textContent="Send";input.focus();feed.scrollTop=feed.scrollHeight;
+    send.disabled=false;send.textContent="Send";feed.scrollTop=feed.scrollHeight;
   }
   launcher.addEventListener("click",()=>panel.classList.contains("open")?shut():open());
   close.addEventListener("click",shut);
