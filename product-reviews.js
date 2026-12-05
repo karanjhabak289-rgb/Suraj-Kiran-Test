@@ -24,7 +24,7 @@
           <form id="skReviewForm" hidden>
             <label for="skReviewOrderItem">Verified delivered purchase</label><select id="skReviewOrderItem" required></select>
             <label for="skReviewRating">Your rating</label><select id="skReviewRating" required><option value="">Choose stars</option><option value="5">★★★★★ — Excellent</option><option value="4">★★★★☆ — Very good</option><option value="3">★★★☆☆ — Good</option><option value="2">★★☆☆☆ — Could be better</option><option value="1">★☆☆☆☆ — Poor</option></select>
-            <label for="skReviewText">Your review</label><textarea id="skReviewText" minlength="10" maxlength="1500" rows="5" required placeholder="Tell us about your experience…"></textarea>
+            <label for="skReviewText">Your review <span class="small muted">(optional)</span></label><textarea id="skReviewText" maxlength="1500" rows="5" placeholder="Share a few words about your experience, or leave this blank to submit only your star rating."></textarea>
             <label for="skReviewPhotos">Add up to 3 photos (optional)</label><input id="skReviewPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="small muted">JPG, PNG or WebP · Maximum 5 MB per photo.</p>
             <button class="btn btn-primary" id="skReviewSubmit" type="submit">Submit review</button>
           </form>
@@ -67,7 +67,9 @@
       btn.disabled=false;authMessage.textContent=error?"Could not send the email: "+error.message:"Sign-in link sent. Open it on this device to continue.";
     });
     form.addEventListener("submit",async e=>{
-      e.preventDefault();const btn=$("skReviewSubmit"),files=[...$("skReviewPhotos").files],itemId=itemSelect.value;
+      e.preventDefault();const btn=$("skReviewSubmit"),files=[...$("skReviewPhotos").files],itemId=itemSelect.value,reviewText=$("skReviewText").value.trim();
+      if(!$("skReviewRating").value){eligibility.textContent="Please select a star rating before submitting.";return;}
+      if(reviewText.length>0&&reviewText.length<10){eligibility.textContent="If you add a comment, please write at least 10 characters. You can also leave it blank and submit only your star rating.";return;}
       if(files.length>3||files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>5*1024*1024)){eligibility.textContent="Choose up to 3 JPG, PNG or WebP photos, each no larger than 5 MB.";return;}
       btn.disabled=true;btn.textContent="Submitting…";const paths=[];
       for(const file of files){
@@ -81,7 +83,7 @@
         }
         paths.push(path);
       }
-      const {error}=await db.rpc("submit_verified_product_review",{p_order_item_id:itemId,p_rating:Number($("skReviewRating").value),p_review_text:$("skReviewText").value.trim(),p_photo_paths:paths});
+      const {error}=await db.rpc("submit_verified_product_review",{p_order_item_id:itemId,p_rating:Number($("skReviewRating").value),p_review_text:reviewText,p_photo_paths:paths});
       btn.disabled=false;btn.textContent="Submit review";
       if(error){
         if(paths.length)await db.storage.from("review-photos").remove(paths);
