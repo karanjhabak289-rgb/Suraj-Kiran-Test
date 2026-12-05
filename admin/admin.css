@@ -48,3 +48,9 @@
 .product-section-head h2{margin:0}
 @media(max-width:760px){.product-section-head{align-items:center;flex-direction:row;gap:14px}}
 @media(max-width:480px){.product-section-head{justify-content:space-between;gap:10px}.product-section-head h2{font-size:22px}.product-section-head button{padding:10px 12px;font-size:12px;white-space:nowrap}}
+
+/* Compact catalogue header: size to its contents, not the full row */
+#newProductSection > .product-section-head{display:inline-flex!important;width:max-content!important;max-width:100%;justify-content:flex-start!important;align-items:center!important;gap:20px!important;margin-bottom:14px}
+#newProductSection > .product-section-head > div{flex:0 0 auto}
+#newProductSection > .product-section-head > button{flex:0 0 auto;margin:0}
+@media(max-width:480px){#newProductSection > .product-section-head{gap:12px!important}#newProductSection > .product-section-head h2{font-size:22px}}
