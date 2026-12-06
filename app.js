@@ -6,6 +6,9 @@
 const CART_KEY = "surajKiranCart";
 const COD_CHARGE = 40;
 
+let FESTIVAL_DISCOUNTS = new Map();
+let ACTIVE_FESTIVAL_NAME = "";
+
 let PRODUCTS = [
   {
     id: "premium-chai",
@@ -123,7 +126,7 @@ async function loadProductsFromSupabase() {
   const cfg = window.SURAJ_SUPABASE_CONFIG;
   if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) return;
   try {
-    const db = window.supabase.createClient(cfg.url, cfg.publishableKey);
+    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
     let { data, error } = await db.from("products")
       .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
       .eq("is_active", true)
@@ -156,6 +159,28 @@ async function loadProductsFromSupabase() {
     window.SURAJ_PRODUCTS = PRODUCTS;
   } catch (error) {
     console.warn("Supabase catalogue unavailable; using the built-in catalogue.", error);
+  }
+}
+
+async function loadFestivalDiscounts() {
+  const cfg = window.SURAJ_SUPABASE_CONFIG;
+  if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) return;
+  try {
+    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+    const { data, error } = await db.rpc("get_active_festival_discounts");
+    if (error) throw error;
+    FESTIVAL_DISCOUNTS = new Map();
+    (Array.isArray(data) ? data : []).forEach(rule => {
+      const percent = Math.max(0, Math.min(100, Number(rule.discount_percent) || 0));
+      if (rule.product_id && Number(rule.pack_grams) > 0 && percent > 0) {
+        const key = String(rule.product_id) + "|" + Number(rule.pack_grams);
+        FESTIVAL_DISCOUNTS.set(key, Math.max(percent, FESTIVAL_DISCOUNTS.get(key) || 0));
+        ACTIVE_FESTIVAL_NAME = rule.festival_name || ACTIVE_FESTIVAL_NAME;
+      }
+    });
+  } catch (error) {
+    FESTIVAL_DISCOUNTS = new Map();
+    console.warn("Festival discounts could not be loaded; showing regular prices.", error);
   }
 }
 
@@ -239,6 +264,27 @@ function priceFor(product, grams) {
   if (!product.sizes) return product.price;
   const basis=Number(product.priceBasisGrams||product.price_basis_grams||(product.id==="premium-chai"?1000:(product.grams||100)));
   return Number((product.price * grams / basis).toFixed(2));
+}
+
+function discountPercentFor(product, grams) {
+  if (!product?.dbId) return 0;
+  return FESTIVAL_DISCOUNTS.get(String(product.dbId) + "|" + Number(grams)) || 0;
+}
+
+function discountedPriceFor(product, grams) {
+  const original = priceFor(product, grams);
+  const percent = discountPercentFor(product, grams);
+  return Number((original * (1 - percent / 100)).toFixed(2));
+}
+
+function priceMarkup(product, grams, showPack = false) {
+  const original = priceFor(product, grams);
+  const percent = discountPercentFor(product, grams);
+  const current = discountedPriceFor(product, grams);
+  if (!percent) return rupees(original) + (showPack ? "/" + packLabel(grams) : "");
+  return '<span class="festival-price"><del>' + rupees(original) + '</del> <strong>' +
+    rupees(current) + '</strong><small>' + percent + '% OFF</small></span>' +
+    (showPack ? '<span class="small muted">/' + packLabel(grams) + '</span>' : '');
 }
 
 function fixedPackGrams(product) {
@@ -468,7 +514,7 @@ function card(product) {
 
         <div class="product-meta">
           <span class="price">
-            ${displayPrice(product)}
+            ${priceMarkup(product, defaultGrams(product), true)}
           </span>
 
           <a class="text-link" href="${productUrl(product)}">
@@ -608,7 +654,7 @@ function renderProductDetails() {
       <select id="detailPack" class="detail-select">
         ${product.sizes.map(grams => `
           <option value="${grams}" ${grams === defaultGrams(product) ? "selected" : ""}>
-            ${packLabel(grams)} — ${rupees(priceFor(product, grams))}
+            ${packLabel(grams)} — ${priceMarkup(product, grams)}
           </option>
         `).join("")}
       </select>
@@ -638,7 +684,7 @@ function renderProductDetails() {
       </p>
 
       <div class="detail-price" id="detailPrice">
-        ${rupees(priceFor(product, defaultGrams(product)))}
+        ${priceMarkup(product, defaultGrams(product))}
       </div>
 
       <p class="detail-price-note">
@@ -697,9 +743,9 @@ function renderProductDetails() {
 
   if (pack) {
     pack.addEventListener("change", function () {
-      const price = priceFor(product, Number(pack.value));
+      const price = Number(pack.value);
 
-      document.getElementById("detailPrice").textContent = rupees(price);
+      document.getElementById("detailPrice").innerHTML = priceMarkup(product, price);
 
       const galleryColumn = container.querySelector(".detail-gallery-column");
       if (galleryColumn) {
@@ -743,8 +789,12 @@ function cartSummary() {
 
     const grams = cartGrams(item, product);
     const qty = Math.max(1, Number(item.qty) || 1);
-    const unitPrice = priceFor(product, grams);
+    const originalUnitPrice = priceFor(product, grams);
+    const discountPercent = discountPercentFor(product, grams);
+    const unitPrice = discountedPriceFor(product, grams);
     const subtotal = unitPrice * qty;
+    const originalSubtotal = originalUnitPrice * qty;
+    const discountAmount = Number((originalSubtotal - subtotal).toFixed(2));
 
     total += subtotal;
 
@@ -753,11 +803,17 @@ function cartSummary() {
       grams,
       qty,
       unitPrice,
+      originalUnitPrice,
+      discountPercent,
+      discountAmount,
+      originalSubtotal,
       subtotal
     });
   });
 
-  return { lines, total };
+  const originalTotal = lines.reduce((sum, line) => sum + line.originalSubtotal, 0);
+  const discountTotal = Number((originalTotal - total).toFixed(2));
+  return { lines, total, originalTotal, discountTotal };
 }
 
 function renderCart() {
@@ -784,7 +840,10 @@ function renderCart() {
 
       const grams = cartGrams(item, product);
       const qty = Math.max(1, Number(item.qty) || 1);
-      const subtotal = priceFor(product, grams) * qty;
+      const subtotal = discountedPriceFor(product, grams) * qty;
+      const originalSubtotal = priceFor(product, grams) * qty;
+      const lineDiscount = Number((originalSubtotal - subtotal).toFixed(2));
+      const percent = discountPercentFor(product, grams);
 
       return `
         <div class="cart-item">
@@ -830,7 +889,7 @@ function renderCart() {
           </div>
 
           <div class="cart-price">
-            <strong>${rupees(subtotal)}</strong>
+            <strong>${percent ? `<del>${rupees(originalSubtotal)}</del> ${rupees(subtotal)} <small>${percent}% OFF</small>` : rupees(subtotal)}</strong>
           </div>
         </div>
       `;
@@ -842,7 +901,7 @@ function renderCart() {
   if (totalElement) {
     totalElement.textContent = rupees(summary.total + (summary.lines.length ? COD_CHARGE : 0));
   const subtotalElement = document.getElementById("cartSubtotal");
-  if (subtotalElement) subtotalElement.textContent = rupees(summary.total);
+  if (subtotalElement) subtotalElement.textContent = rupees(summary.originalTotal);\n  const discountElement = document.getElementById("festivalDiscountAmount");\n  const discountRow = document.getElementById("festivalDiscountRow");\n  if (discountElement) discountElement.textContent = "- " + rupees(summary.discountTotal);\n  if (discountRow) discountRow.hidden = summary.discountTotal <= 0;
   const codElement = document.getElementById("codCharge");
   if (codElement) codElement.textContent = summary.lines.length ? rupees(COD_CHARGE) : rupees(0);
   }
@@ -1108,6 +1167,7 @@ function setupNavigation() {
 
 async function initialiseWebsite() {
   await loadProductsFromSupabase();
+  await loadFestivalDiscounts();
   renderProducts();
   renderProductDetails();
   renderCart();
