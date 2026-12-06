@@ -535,6 +535,98 @@
     cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id),qty=Math.max(1,Number(item.quantity)||1),netUnit=Number(item.unit_price)||0,originalUnit=Number(item.original_unit_price??item.unit_price)||0,discountAmount=Number(item.discount_amount??Math.max(0,(originalUnit-netUnit)*qty))||0,skuDisplay=orderItemSkuDisplay(item,product),pack=item.pack_grams||product?.weight_grams||product?.grams;const saved=discountAmount>0?' · '+esc(Number(item.discount_percent)||0)+'% OFF · saved '+money(discountAmount)+' · original '+money(originalUnit*qty):'';return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(skuDisplay)+(pack?' · selected '+esc(pack)+' g':'')+')</span> — discounted line total '+money(netUnit*qty)+'<small>'+saved+'</small></li>';}).join("")+'</ul>':'No item details found.';
     row.appendChild(cell);button.closest("tr").after(row);
   });
+  function collectDispatchDetails() {
+    return new Promise(resolve => {
+      const dialog = document.createElement("dialog");
+      dialog.style.cssText = "width:min(520px,calc(100% - 32px));border:1px solid #d8d4c8;border-radius:14px;padding:24px;color:#183d2d;box-shadow:0 18px 60px #0003";
+      dialog.innerHTML =
+        '<form id="dispatchDetailsForm">' +
+          '<h2 style="margin:0 0 8px">Dispatch order</h2>' +
+          '<p style="margin:0 0 18px;color:#68736b">Choose how this order will reach the customer.</p>' +
+          '<label for="deliveryMethod" style="display:block;font-weight:600;margin:0 0 7px">Delivery method</label>' +
+          '<select id="deliveryMethod" style="width:100%;padding:12px;border:1px solid #cfcbbd;border-radius:8px;margin-bottom:16px">' +
+            '<option value="courier">Courier</option><option value="self">Self Delivery</option>' +
+          '</select>' +
+          '<div id="courierFields">' +
+            '<label style="display:block;font-weight:600;margin:0 0 6px">Courier partner name *</label>' +
+            '<input id="courierPartner" maxlength="100" required placeholder="e.g. Delhivery, DTDC" style="width:100%;padding:12px;border:1px solid #cfcbbd;border-radius:8px;margin-bottom:12px">' +
+            '<label style="display:block;font-weight:600;margin:0 0 6px">Tracking / AWB number (optional)</label>' +
+            '<input id="courierAwb" maxlength="120" placeholder="Enter AWB number" style="width:100%;padding:12px;border:1px solid #cfcbbd;border-radius:8px;margin-bottom:12px">' +
+            '<label style="display:block;font-weight:600;margin:0 0 6px">Courier tracking URL (optional)</label>' +
+            '<input id="courierUrl" type="url" maxlength="500" placeholder="https://…" style="width:100%;padding:12px;border:1px solid #cfcbbd;border-radius:8px;margin-bottom:12px">' +
+          '</div>' +
+          '<div id="selfDeliveryFields" hidden>' +
+            '<label style="display:block;font-weight:600;margin:0 0 6px">Delivery person name *</label>' +
+            '<input id="deliveryPersonName" maxlength="100" placeholder="Enter delivery person name" style="width:100%;padding:12px;border:1px solid #cfcbbd;border-radius:8px;margin-bottom:12px">' +
+            '<label style="display:block;font-weight:600;margin:0 0 6px">Delivery person mobile number *</label>' +
+            '<input id="deliveryPersonPhone" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile number" style="width:100%;padding:12px;border:1px solid #cfcbbd;border-radius:8px;margin-bottom:12px">' +
+          '</div>' +
+          '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px">' +
+            '<button type="submit" value="cancel" class="secondary">Cancel</button>' +
+            '<button type="submit" value="continue">Continue</button>' +
+          '</div>' +
+        '</form>';
+      const form = dialog.querySelector("#dispatchDetailsForm");
+      const method = dialog.querySelector("#deliveryMethod");
+      const courierFields = dialog.querySelector("#courierFields");
+      const selfFields = dialog.querySelector("#selfDeliveryFields");
+      const courierPartner = dialog.querySelector("#courierPartner");
+      const deliveryPersonName = dialog.querySelector("#deliveryPersonName");
+      const deliveryPersonPhone = dialog.querySelector("#deliveryPersonPhone");
+      let settled = false;
+      const toggleFields = () => {
+        const self = method.value === "self";
+        courierFields.hidden = self;
+        selfFields.hidden = !self;
+        courierPartner.required = !self;
+        deliveryPersonName.required = self;
+        deliveryPersonPhone.required = self;
+      };
+      method.addEventListener("change", toggleFields);
+      toggleFields();
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (event.submitter?.value === "cancel") {
+          dialog.close();
+          return;
+        }
+        if (!form.reportValidity()) return;
+        const data = method.value === "self"
+          ? {
+              delivery_method: "self",
+              delivery_person_name: deliveryPersonName.value.trim(),
+              delivery_person_phone: deliveryPersonPhone.value.trim(),
+              courier_name: null, courier_tracking_number: null, courier_tracking_url: null
+            }
+          : {
+              delivery_method: "courier",
+              courier_name: courierPartner.value.trim(),
+              courier_tracking_number: dialog.querySelector("#courierAwb").value.trim() || null,
+              courier_tracking_url: dialog.querySelector("#courierUrl").value.trim() || null,
+              delivery_person_name: null, delivery_person_phone: null
+            };
+        if (data.courier_tracking_url && !/^https:\/\//i.test(data.courier_tracking_url)) {
+          window.alert("Courier tracking URL must start with https://.");
+          return;
+        }
+        settled = true;
+        dialog.close();
+        resolve(data);
+      });
+      dialog.addEventListener("close", () => {
+        dialog.remove();
+        if (!settled) resolve(null);
+      }, {once:true});
+      document.body.appendChild(dialog);
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else {
+        dialog.setAttribute("open","");
+        window.alert("Your browser does not support the delivery form. Please use a current browser.");
+        dialog.close();
+      }
+    });
+  }
+
   el("ordersBody").addEventListener("change", async event => {
     const paymentCheckbox = event.target.closest("[data-payment-order-id]");
     if (paymentCheckbox) {
