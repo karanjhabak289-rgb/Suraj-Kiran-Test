@@ -1086,3 +1086,57 @@ p {
   .festival-discount-badge{font-size:10px;padding:4px 7px}
   .festival-price-values{gap:6px}
 }
+
+
+/* Strong layout reset for product-card festival prices */
+.product-card .festival-price,
+.product-grid .festival-price,
+.festival-price{
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  justify-content:flex-start !important;
+  gap:7px !important;
+  width:max-content !important;
+  max-width:100%;
+  white-space:normal !important;
+  vertical-align:top;
+  line-height:1.25 !important;
+}
+.festival-price .festival-discount-badge{
+  display:block !important;
+  margin:0 0 1px !important;
+  padding:5px 9px !important;
+  border-radius:4px;
+  background:#e7f1e9 !important;
+  color:#17633c !important;
+  font-size:11px !important;
+  font-weight:800 !important;
+  line-height:1.2 !important;
+  white-space:nowrap;
+}
+.festival-price .festival-price-values{
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:baseline !important;
+  gap:9px !important;
+  margin:0 !important;
+  white-space:nowrap;
+}
+.festival-price .festival-price-values del{
+  display:inline-block;
+  margin:0 !important;
+}
+.festival-price .festival-price-values strong{
+  display:inline-block;
+  margin:0 !important;
+}
+.festival-pack-label{
+  display:block !important;
+  margin:2px 0 0 !important;
+  white-space:nowrap;
+}
+.product-card .festival-pack-label,
+.product-grid .festival-pack-label{
+  margin-left:0 !important;
+}
