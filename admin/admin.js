@@ -330,7 +330,7 @@
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Pending"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Processing"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("order_status","Delivered"),
-      db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,cancellation_requested_at,created_at").order("created_at",{ascending:false}),
+      db.from("orders").select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,discount_total,payment_method,order_status,payment_status,cancellation_requested_at,created_at").order("created_at",{ascending:false}),
       db.from("products").select("id,slug,name,sku,weight_grams,price,price_basis_grams,description,short_description,image_url,stock_quantity,is_active,category,unit,grams,sizes,images,size_images,size_skus,highlights,in_stock").order("name",{ascending:true})
       ]),
       new Promise((_, reject) => setTimeout(() => reject(new Error("Dashboard data request timed out after 20 seconds. Check internet connection and Supabase project status, then click Refresh data.")), 20000))
@@ -344,7 +344,12 @@
     // have been applied yet. Load legacy order columns so the admin can still
     // see orders and update their delivery status.
     let orders = initialOrders;
-    if (initialOrders.error) {
+    if (initialOrders.error && /discount_total/i.test(initialOrders.error.message || "")) {
+      orders = await db.from("orders")
+        .select("id,customer_id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,order_status,payment_status,cancellation_requested_at,created_at")
+        .order("created_at",{ascending:false});
+    }
+    if (orders.error) {
       orders = await db.from("orders")
         .select("id,customer_name,phone,full_address,total_amount,order_status,payment_status,created_at")
         .order("created_at",{ascending:false});
@@ -362,9 +367,13 @@
       const activeOrders = orders.data
         .filter(o => String(o.order_status||"") !== "Cancelled" && !(String(o.order_status||"") === "Delivered" && String(o.payment_status||"").toLowerCase() === "paid"))
         .slice(0,10);
-      el("ordersBody").innerHTML = activeOrders.length ? activeOrders.map(o =>
-        '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+money(o.total_amount)+'<br><small>COD fee: '+money(o.cod_charge??0)+'</small></td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td class="payment-cell"><strong>'+(o.cancellation_requested_at?'CANCELLATION REQUESTED<br>':'')+esc(o.payment_method||"COD")+'</strong><br><small>'+esc(o.payment_status||"Pending")+'</small></td><td class="paid-check-cell"><input type="checkbox" data-payment-order-id="'+esc(o.id)+'" '+(o.payment_status==="Paid"?"checked":"")+' aria-label="Mark order payment as paid"></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td><td><button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">Cancel order</button></td></tr>'
-      ).join("") : '<tr><td colspan="8">No unpaid or active orders. Cancelled orders and paid delivered orders are hidden here.</td></tr>';
+      el("ordersBody").innerHTML = activeOrders.length ? activeOrders.map(o => {
+        const codCharge=Number(o.cod_charge??0),totalPayable=Number(o.total_amount||0);
+        const netSubtotal=Math.max(0,totalPayable-codCharge),discountTotal=Number(o.discount_total||0);
+        const originalSubtotal=netSubtotal+discountTotal;
+        const billing='<strong>'+money(totalPayable)+'</strong><br><small>Total payable</small><br><small>Original product subtotal: '+money(originalSubtotal)+'</small><br><small>Discount: -'+money(discountTotal)+'</small><br><small>Discounted product subtotal: '+money(netSubtotal)+'</small><br><small>COD fee: '+money(codCharge)+'</small>';
+        return '<tr><td><strong>'+esc(o.customer_name)+'</strong><br><small>'+esc(o.customer_email||"No email")+'</small><br><small>'+esc(o.phone)+'</small><br><small>'+esc(o.full_address)+(o.postal_code?' · PIN '+esc(o.postal_code):'')+'</small></td><td>'+billing+'</td><td><select class="status-select" data-order-id="'+esc(o.id)+'" data-current="'+esc(o.order_status)+'" aria-label="Update order status">'+orderStates.map(s=>'<option '+(o.order_status===s?"selected":"")+'>'+s+'</option>').join("")+'</select></td><td class="payment-cell"><strong>'+(o.cancellation_requested_at?'CANCELLATION REQUESTED<br>':'')+esc(o.payment_method||"COD")+'</strong><br><small>'+esc(o.payment_status||"Pending")+'</small></td><td class="paid-check-cell"><input type="checkbox" data-payment-order-id="'+esc(o.id)+'" '+(o.payment_status==="Paid"?"checked":"")+' aria-label="Mark order payment as paid"></td><td>'+date(o.created_at)+'</td><td><button type="button" class="secondary" data-order-details="'+esc(o.id)+'">View items</button></td><td><button type="button" class="secondary" data-cancel-order="'+esc(o.id)+'">Cancel order</button></td></tr>';
+      }).join("") : '<tr><td colspan="8">No unpaid or active orders. Cancelled orders and paid delivered orders are hidden here.</td></tr>';
     }
     if (products.error) {
       productsCache = [];
@@ -512,16 +521,18 @@
     const existing=el("order-items-"+orderId);
     if(existing){existing.remove();button.textContent="View items";return;}
     button.disabled=true;button.textContent="Loading…";
-    let {data,error}=await db.from("order_items").select("product_id,product_name,quantity,unit_price,sku,pack_grams").eq("order_id",orderId).order("created_at",{ascending:true});
-    // Older production schemas do not yet have the SKU snapshot columns.
-    // Fall back to the legacy columns so order details remain usable until migration.
+    let {data,error}=await db.from("order_items").select("product_id,product_name,quantity,unit_price,original_unit_price,discount_percent,discount_amount,sku,pack_grams").eq("order_id",orderId).order("created_at",{ascending:true});
+    if(error && /original_unit_price|discount_percent|discount_amount/i.test(error.message||"")){
+      ({data,error}=await db.from("order_items").select("product_id,product_name,quantity,unit_price,sku,pack_grams").eq("order_id",orderId).order("created_at",{ascending:true}));
+    }
+    // Older schemas may not have the SKU snapshot columns either.
     if(error && /column .*sku|sku.*does not exist|pack_grams/i.test(error.message||"")){
       ({data,error}=await db.from("order_items").select("product_id,product_name,quantity,unit_price").eq("order_id",orderId).order("created_at",{ascending:true}));
     }
     button.disabled=false;button.textContent="Hide items";
     const row=document.createElement("tr");row.id="order-items-"+orderId;
     const cell=document.createElement("td");cell.colSpan=6;
-    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id);const skuDisplay=orderItemSkuDisplay(item,product);const pack=item.pack_grams||product?.weight_grams||product?.grams;return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(skuDisplay)+(pack?' · selected '+esc(pack)+' g':'')+')</span> — line total '+money(Number(item.quantity||0)*Number(item.unit_price||0))+'</li>';}).join("")+'</ul>':'No item details found.';
+    cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id),qty=Math.max(1,Number(item.quantity)||1),netUnit=Number(item.unit_price)||0,originalUnit=Number(item.original_unit_price??item.unit_price)||0,discountAmount=Number(item.discount_amount??Math.max(0,(originalUnit-netUnit)*qty))||0,skuDisplay=orderItemSkuDisplay(item,product),pack=item.pack_grams||product?.weight_grams||product?.grams;const saved=discountAmount>0?' · '+esc(Number(item.discount_percent)||0)+'% OFF · saved '+money(discountAmount)+' · original '+money(originalUnit*qty):'';return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(skuDisplay)+(pack?' · selected '+esc(pack)+' g':'')+')</span> — discounted line total '+money(netUnit*qty)+'<small>'+saved+'</small></li>';}).join("")+'</ul>':'No item details found.';
     row.appendChild(cell);button.closest("tr").after(row);
   });
   el("ordersBody").addEventListener("change", async event => {
