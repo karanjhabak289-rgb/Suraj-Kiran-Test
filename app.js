@@ -604,7 +604,7 @@ function renderProductDetails() {
   const productCanonical = "https://surajkiran.in/product.html?id=" + encodeURIComponent(product.id);
   const productImage = imagesOf(product, defaultGrams(product))[0] || "Logo.png";
   const absoluteProductImage = new URL(productImage, "https://surajkiran.in/").href;
-  const productPrice = priceFor(product, defaultGrams(product));
+  const productPrice = discountedPriceFor(product, defaultGrams(product));
 
   function setSeoMeta(name, content, property = false) {
     const selector = property ? `meta[property="${name}"]` : `meta[name="${name}"]`;
@@ -918,6 +918,8 @@ function renderCart() {
     totalElement.textContent = rupees(summary.total + (summary.lines.length ? COD_CHARGE : 0));
   const subtotalElement = document.getElementById("cartSubtotal");
   if (subtotalElement) subtotalElement.textContent = rupees(summary.originalTotal);
+  const discountedSubtotalElement = document.getElementById("discountedCartSubtotal");
+  if (discountedSubtotalElement) discountedSubtotalElement.textContent = rupees(summary.total);
   const discountElement = document.getElementById("festivalDiscountAmount");
   const discountRow = document.getElementById("festivalDiscountRow");
   if (discountElement) discountElement.textContent = "- " + rupees(summary.discountTotal);
@@ -1031,6 +1033,8 @@ function ensureCheckout(hasItems) {
       const discountRow = document.getElementById("festivalDiscountRow");
       if (discountElement) discountElement.textContent = "- " + rupees(placedDiscount);
       if (discountRow) discountRow.hidden = placedDiscount <= 0;
+      const discountedSubtotalElement = document.getElementById("discountedCartSubtotal");
+      if (discountedSubtotalElement) discountedSubtotalElement.textContent = rupees(placedNetSubtotal);
       if (codElement) codElement.textContent = rupees(placedCodCharge);
       if (totalElement) totalElement.textContent = rupees(placedTotal);
       const cartItemsElement = document.getElementById("cartItems");
