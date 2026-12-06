@@ -657,17 +657,13 @@
     const orderId=select.dataset.orderId;
     const updateData={order_status:nextStatus};
     if(nextStatus==="Dispatched"){
-      const courier=prompt("Courier partner name (optional):","")||"";
-      const trackingNumber=prompt("Courier tracking / AWB number (optional):","")||"";
-      const trackingUrl=prompt("Courier tracking URL (optional; must start with https://):","")||"";
-      if(trackingUrl && !/^https:\/\//i.test(trackingUrl)){alert("Tracking URL must start with https://. Status was not changed.");select.value=previous;select.disabled=false;return;}
-      updateData.courier_name=courier.trim().slice(0,100)||null;
-      updateData.courier_tracking_number=trackingNumber.trim().slice(0,120)||null;
-      updateData.courier_tracking_url=trackingUrl.trim().slice(0,500)||null;
+      const dispatchDetails=await collectDispatchDetails();
+      if(!dispatchDetails){select.value=previous;select.disabled=false;return;}
+      Object.assign(updateData,dispatchDetails);
     }
     let {error} = await db.from("orders").update(updateData).eq("id",orderId);
     let courierFieldsUnavailable=false;
-    if(error && nextStatus==="Dispatched" && /courier_name|courier_tracking_number|courier_tracking_url|schema cache/i.test(error.message||"")){
+    if(error && nextStatus==="Dispatched" && /courier_name|courier_tracking_number|courier_tracking_url|delivery_method|delivery_person_name|delivery_person_phone|schema cache/i.test(error.message||"")){
       // Keep dispatch/status processing available while the courier-tracking migration is pending.
       // This fallback saves only the status; courier details are NOT stored.
       const fallback=await db.from("orders").update({order_status:nextStatus}).eq("id",orderId);
