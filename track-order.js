@@ -1,0 +1,32 @@
+(() => {
+  const root=document.getElementById("trackResult");
+  const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+  const date=v=>v?new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
+  const token=new URLSearchParams(location.search).get("token")||"";
+  if(token)history.replaceState(null,"",location.pathname);
+  const cfg=window.SURAJ_SUPABASE_CONFIG;
+  if(!token){root.innerHTML='<h2 class="track-error">Tracking link unavailable</h2><p>This link is missing or incomplete. Please open the latest tracking email from Suraj Kiran Tea.</p><a class="track-action" href="contact.html">Contact us</a>';return;}
+  if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){root.innerHTML='<p class="track-error">Order tracking is temporarily unavailable. Please try again later.</p>';return;}
+  const db=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const stages=["Pending","Processing","Dispatched","Delivered"];
+  const aliases={"Confirmed":"Processing","Shipped":"Dispatched","Out for Delivery":"Dispatched"};
+  function render(data){
+    const o=data.order||{},status=o.order_status||"Pending",normal=aliases[status]||status,idx=stages.indexOf(normal);
+    let statusView="";
+    if(status==="Cancelled"||status==="Returned")statusView='<p class="track-error"><strong>'+esc(status)+'</strong></p>';
+    else if(idx>=0)statusView='<div class="track-steps">'+stages.map((s,i)=>'<div class="track-step '+(i<idx?'done':i===idx?'current':'')+'">'+(i<idx?'✓ ':'')+s+'</div>').join("")+'</div>';
+    else statusView='<p><strong>Current status:</strong> '+esc(status)+'</p>';
+    const items=(data.items||[]).map(i=>'<div class="track-item"><span>'+esc(i.product_name)+' × '+esc(i.quantity)+'</span><strong>'+money(i.line_total)+'</strong></div>').join("");
+    const deliveryInfo=o.delivery_method==="self"
+      ? '<div class="track-card"><strong>Self Delivery</strong><p>Delivery person: '+esc(o.delivery_person_name||"Our delivery team")+(o.delivery_person_phone?'<br>Contact number: <a href="tel:'+esc(o.delivery_person_phone)+'">'+esc(o.delivery_person_phone)+'</a>':"")+'</p></div>'
+      : (o.delivery_method==="courier"||o.courier_name||o.courier_tracking_number)
+        ? '<div class="track-card"><strong>Courier details</strong><p>'+esc(o.courier_name||"Courier partner")+(o.courier_tracking_number?'<br>Tracking / AWB: '+esc(o.courier_tracking_number):"")+'</p>'+(o.courier_tracking_url?'<a class="track-action" href="'+esc(o.courier_tracking_url)+'" target="_blank" rel="noopener noreferrer">Track with courier</a>':"")+'</div>'
+        : "";
+    root.innerHTML='<p class="track-muted">Order placed '+esc(date(o.created_at))+'</p><h2>Namaste, '+esc(o.customer_name||"")+'</h2><p class="track-muted">Order ID: '+esc(o.id)+'</p><span class="track-status">'+esc(status)+'</span>'+statusView+'<h3>Order summary</h3>'+items+'<div class="track-row"><span>Order total</span><strong>'+money(o.total_amount)+'</strong></div><div class="track-row"><span>Payment</span><span>'+esc(o.payment_method||"COD")+' · '+esc(o.payment_status||"Pending")+'</span></div>'+deliveryInfo+'<p class="track-muted">This secure page displays order progress only. For help, contact our team.</p><a class="track-action" href="https://wa.me/919942995694" target="_blank" rel="noopener noreferrer">Contact Suraj Kiran</a>';
+  }
+  db.functions.invoke("order-notifications",{body:{action:"lookup",token}}).then(({data,error})=>{
+    if(error||data?.error){root.innerHTML='<h2 class="track-error">This tracking link could not be verified</h2><p>'+(data?.error?esc(data.error):"Please try again or contact Suraj Kiran for help.")+'</p><a class="track-action" href="https://wa.me/919942995694" target="_blank" rel="noopener noreferrer">Contact us</a>';return;}
+    render(data);
+  }).catch(()=>{root.innerHTML='<p class="track-error">Could not load your order. Please try again later.</p>';});
+})();

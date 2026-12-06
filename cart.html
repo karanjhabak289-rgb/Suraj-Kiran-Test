@@ -12,7 +12,7 @@
 
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 
 <body data-page="cart">
@@ -58,8 +58,7 @@
         <h1>Your Bag.</h1>
 
         <p>
-          Review your selected teas and quantities before
-          preparing your order on WhatsApp.
+          Review your selected teas and quantities before placing your order securely.
         </p>
 
       </div>
@@ -78,14 +77,29 @@
 
           <h2>Summary</h2>
 
+          <div class="sum-row">
+            <strong>Original Product Subtotal</strong>
+            <strong id="cartSubtotal">₹0</strong>
+          </div>
+          <div class="sum-row" id="festivalDiscountRow" hidden>
+            <strong>Festival Discount</strong>
+            <strong id="festivalDiscountAmount">- ₹0</strong>
+          </div>
+          <div class="sum-row">
+            <strong>Discounted Product Subtotal</strong>
+            <strong id="discountedCartSubtotal">₹0</strong>
+          </div>
+          <div class="sum-row">
+            <strong>COD Charge</strong>
+            <strong id="codCharge">₹0</strong>
+          </div>
           <div class="sum-row total">
-            <strong>Product Total</strong>
+            <strong>Total Payable</strong>
             <strong id="cartTotal">₹0</strong>
           </div>
 
           <p class="small muted">
-            Delivery charges, availability and payment
-            details will be confirmed by our team.
+            Cash on Delivery only. A fixed ₹40 COD charge applies to each order.
           </p>
 
           <a class="btn btn-ghost full" href="products.html">
@@ -94,11 +108,7 @@
 
         </aside>
 
-        <!--
-          WhatsApp checkout form will be inserted
-          automatically by app.js when the bag
-          contains products.
-        -->
+        <!-- Customer email verification and COD checkout are inserted by app.js. -->
 
       </div>
     </section>
@@ -145,7 +155,11 @@
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js?v=2"></script>
+<script src="app.js?v=22"></script>
+<script src="assistant.js?v=7"></script>
 </body>
 </html>

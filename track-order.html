@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Track Your Order | Suraj Kiran Tea</title>
+<link rel="stylesheet" href="styles.css?v=3">
+<style>
+.track-page{min-height:65vh;padding:48px 0 90px}.track-wrap{max-width:760px;margin:auto}.track-card{background:#fff;border:1px solid var(--line);padding:clamp(20px,5vw,38px);margin-top:24px}.track-status{display:inline-block;background:#edf5ed;color:var(--green);padding:8px 13px;border-radius:30px;font-weight:700}.track-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:28px 0}.track-step{border-top:4px solid var(--line);padding-top:10px;color:#87928b;font-size:13px}.track-step.done{border-color:var(--green2);color:var(--green);font-weight:700}.track-step.current{border-color:var(--gold);color:var(--green);font-weight:700}.track-item,.track-row{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}.track-muted{color:var(--muted);font-size:14px}.track-error{color:#9d302a}.track-action{display:inline-block;background:var(--green);color:var(--cream);padding:13px 20px;border-radius:8px;font-weight:700;margin-top:16px}@media(max-width:560px){.track-steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:18px}.track-step{font-size:12px}.track-page{padding-top:28px}}
+</style>
+</head>
+<body>
+<header class="site-header"><div class="container nav">
+<button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
+<a class="brand" href="index.html"><img src="Logo.png" alt="Suraj Kiran"></a>
+<nav id="mainNav"><a href="index.html">Home</a><a href="products.html">Our Teas</a><a href="about.html">About Us</a><a href="contact.html">Contact</a></nav>
+<div class="nav-actions"><a class="cart-link" href="cart.html">Bag <span id="cartCount">0</span></a></div>
+</div></header>
+<main class="track-page"><div class="container track-wrap">
+<span class="eyebrow">SURAJ KIRAN TEA</span><h1 style="font-size:clamp(36px,6vw,58px)">Track your order.</h1>
+<p class="track-muted">Your secure order progress, without signing in.</p>
+<section id="trackResult" class="track-card" aria-live="polite"><p>Checking your secure tracking link…</p></section>
+</div></main>
+<footer class="footer"><div class="container footer-bottom">© 2026 Suraj Kiran. All Rights Reserved.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="app.js?v=22"></script>
+<script src="track-order.js?v=3"></script>
+</body></html>

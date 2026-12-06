@@ -1,0 +1,7 @@
+project_id = "lnnpyrwehapizzwkaeyk"
+
+[functions.suraj-ai]
+verify_jwt = false
+
+[functions.order-notifications]
+verify_jwt = false
