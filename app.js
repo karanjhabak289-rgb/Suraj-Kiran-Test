@@ -251,6 +251,11 @@ function defaultGrams(product) {
     : fixedPackGrams(product);
 }
 
+function displayPackGrams(product) {
+  const basis = Number(product.priceBasisGrams || product.price_basis_grams || 0);
+  return product.sizes?.includes(basis) ? basis : defaultGrams(product);
+}
+
 function packLabel(grams) {
   const value = Number(grams);
   if (value >= 1000) {
@@ -522,7 +527,7 @@ function card(product) {
 
         <div class="product-meta">
           <span class="price">
-            ${priceMarkup(product, defaultGrams(product), true)}
+            ${priceMarkup(product, displayPackGrams(product), true)}
           </span>
 
           <a class="text-link" href="${productUrl(product)}">
