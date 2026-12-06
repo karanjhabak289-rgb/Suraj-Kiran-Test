@@ -1,6 +1,9 @@
 -- Festival discounts: public-safe active discount feed and server-authoritative guest checkout.
 -- Apply this migration after 202612060005_festival_marketing_campaigns.sql.
 
+ALTER TABLE public.products
+  ADD COLUMN IF NOT EXISTS size_skus jsonb NOT NULL DEFAULT '{}'::jsonb;
+
 ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS discount_total numeric(12,2) NOT NULL DEFAULT 0;
 
