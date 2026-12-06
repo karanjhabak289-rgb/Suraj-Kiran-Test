@@ -540,13 +540,13 @@
     cell.innerHTML=error?'<p class="empty-note">'+esc(error.message)+'</p>':(data||[]).length?'<strong>Order items</strong><ul>'+data.map(item=>{const product=productsCache.find(p=>p.id===item.product_id),qty=Math.max(1,Number(item.quantity)||1),netUnit=Number(item.unit_price)||0,originalUnit=Number(item.original_unit_price??item.unit_price)||0,discountAmount=Number(item.discount_amount??Math.max(0,(originalUnit-netUnit)*qty))||0,skuDisplay=orderItemSkuDisplay(item,product),pack=item.pack_grams||product?.weight_grams||product?.grams;const saved=discountAmount>0?' · '+esc(Number(item.discount_percent)||0)+'% OFF · saved '+money(discountAmount)+' · original '+money(originalUnit*qty):'';return '<li>'+esc(item.product_name)+' <span class="muted">('+esc(skuDisplay)+(pack?' · selected '+esc(pack)+' g':'')+')</span> — discounted line total '+money(netUnit*qty)+'<small>'+saved+'</small></li>';}).join("")+'</ul>':'No item details found.';
     row.appendChild(cell);button.closest("tr").after(row);
   });
-  function collectDispatchDetails() {
+  function collectDispatchDetails(initial = {}) {
     return new Promise(resolve => {
       const dialog = document.createElement("dialog");
       dialog.style.cssText = "width:min(520px,calc(100% - 32px));border:1px solid #d8d4c8;border-radius:14px;padding:24px;color:#183d2d;box-shadow:0 18px 60px #0003";
       dialog.innerHTML =
         '<form id="dispatchDetailsForm">' +
-          '<h2 style="margin:0 0 8px">Dispatch order</h2>' +
+          '<h2 style="margin:0 0 8px">' + (initial.editing ? "Update delivery details" : "Dispatch order") + '</h2>' +
           '<p style="margin:0 0 18px;color:#68736b">Choose how this order will reach the customer.</p>' +
           '<label for="deliveryMethod" style="display:block;font-weight:600;margin:0 0 7px">Delivery method</label>' +
           '<select id="deliveryMethod" style="width:100%;padding:12px;border:1px solid #cfcbbd;border-radius:8px;margin-bottom:16px">' +
@@ -578,6 +578,12 @@
       const courierPartner = dialog.querySelector("#courierPartner");
       const deliveryPersonName = dialog.querySelector("#deliveryPersonName");
       const deliveryPersonPhone = dialog.querySelector("#deliveryPersonPhone");
+      method.value = initial.deliveryMethod === "self" ? "self" : "courier";
+      courierPartner.value = initial.courierName || "";
+      dialog.querySelector("#courierAwb").value = initial.courierTrackingNumber || "";
+      dialog.querySelector("#courierUrl").value = initial.courierTrackingUrl || "";
+      deliveryPersonName.value = initial.deliveryPersonName || "";
+      deliveryPersonPhone.value = initial.deliveryPersonPhone || "";
       let settled = false;
       const toggleFields = () => {
         const self = method.value === "self";
