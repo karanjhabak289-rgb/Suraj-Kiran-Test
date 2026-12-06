@@ -956,12 +956,13 @@ function ensureCheckout(hasItems) {
       success.hidden = false;
       let emailNotice = "A tracking link is being sent to " + escapeHtml(email) + ".";
       const emailResult = await db.functions.invoke("order-notifications", { body: { action: "confirmation", order_id: data, email } });
-      if (emailResult.error || emailResult.data?.error) emailNotice = "Your order is safely saved. We could not send the email just now; please keep your Order ID and contact us if needed."; 
+      if (emailResult.error || emailResult.data?.error) emailNotice = "Your order is safely saved. We could not send the email just now; please keep your Order ID and contact us if needed.";
+      const trackingHref = emailResult.data?.tracking_url || "my-orders.html";
       success.innerHTML =
         "<h3>Thank you! Your order has been received.</h3>" +
         "<p>Your Order ID: <strong>" + escapeHtml(data) + "</strong></p>" +
         "<p>Keep this Order ID for your records. To view or manage this order later, use Ask Suraj and verify this email address.</p>" +
-        "<a class='btn btn-primary' href='track-order.html'>Track your order</a> " +
+        "<a class='btn btn-primary' href='" + escapeHtml(trackingHref) + "'>Track your order</a> " +
         "<a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
       message.textContent = "";
     });
