@@ -15,7 +15,7 @@ INSERT INTO public.products
   (name, sku, weight_grams, price, description, image_url, stock_quantity, is_active, slug,
    category, unit, grams, sizes, images, short_description, highlights, in_stock)
 VALUES
-('Premium Chai','SK-CTC-PREMIUM',250,540,
+('Premium Chai','SK-CTC-PREMIUM',250,544,
  'Discover the pleasure of a satisfying everyday cup with Suraj Kiran Premium Chai. Created for those who appreciate the familiar comfort of traditional Indian milk tea, this CTC tea offers a full-bodied character and an inviting tea aroma. Enjoy it as part of your morning routine, during an afternoon break, or while sharing conversations with family and friends.',
  'premium_chai_front.webp',0,TRUE,'premium-chai','CTC Tea',NULL,NULL,'[250,500,1000]'::jsonb,
  '["premium_chai_front.webp","premium_chai_back.png"]'::jsonb,
