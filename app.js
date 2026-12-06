@@ -287,6 +287,14 @@ function priceMarkup(product, grams, showPack = false) {
     (showPack ? '<span class="small muted">/' + packLabel(grams) + '</span>' : '');
 }
 
+function priceLabel(product, grams) {
+  const percent = discountPercentFor(product, grams);
+  const original = priceFor(product, grams);
+  const current = discountedPriceFor(product, grams);
+  return percent ? packLabel(grams) + " — " + rupees(current) + " (" + percent + "% OFF; was " + rupees(original) + ")" :
+    packLabel(grams) + " — " + rupees(original);
+}
+
 function fixedPackGrams(product) {
   const explicit = Number(product.grams || product.weight_grams || 0);
   if (Number.isFinite(explicit) && explicit > 0) return explicit;
