@@ -53,6 +53,7 @@ jobs:
           test -f track-order.js
           test -f supabase/functions/order-notifications/index.ts
           test -f supabase/migrations/202612060004_secure_order_tracking_notifications.sql
+          test -f supabase/migrations/202612060007_self_delivery_contacts.sql
           test -f admin/index.html
           test -f admin/festivals.html
           test -f supabase/migrations/202612060005_festival_marketing_campaigns.sql
