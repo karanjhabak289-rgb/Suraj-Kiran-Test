@@ -29,6 +29,7 @@ jobs:
         run: |
           set -e
           node --check app.js
+          node --check admin/festivals.js
           node --check product-reviews.js
           node --check assistant.js
           node --check customer-orders.js
@@ -53,6 +54,9 @@ jobs:
           test -f supabase/functions/order-notifications/index.ts
           test -f supabase/migrations/202612060004_secure_order_tracking_notifications.sql
           test -f admin/index.html
+          test -f admin/festivals.html
+          test -f supabase/migrations/202612060005_festival_marketing_campaigns.sql
+          test -f supabase/migrations/202612060006_festival_discount_checkout.sql
           test -f supabase/functions/suraj-ai/index.ts
           test -f supabase/migrations/202612040008_guest_checkout.sql
           test -f supabase/migrations/202612050001_verified_product_reviews.sql
