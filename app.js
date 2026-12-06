@@ -668,7 +668,7 @@ function renderProductDetails() {
       <select id="detailPack" class="detail-select">
         ${product.sizes.map(grams => `
           <option value="${grams}" ${grams === defaultGrams(product) ? "selected" : ""}>
-            ${packLabel(grams)} — ${priceMarkup(product, grams)}
+            ${packLabel(grams)}
           </option>
         `).join("")}
       </select>
