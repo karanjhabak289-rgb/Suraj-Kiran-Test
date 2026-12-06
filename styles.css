@@ -1140,3 +1140,54 @@ p {
 .product-grid .festival-pack-label{
   margin-left:0 !important;
 }
+
+
+/* Festival offer layout in product detail and shopping bag */
+.detail-price .festival-price{
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  gap:8px !important;
+  white-space:normal !important;
+}
+.detail-price .festival-price-values{
+  display:flex !important;
+  align-items:baseline !important;
+  gap:10px !important;
+}
+.cart-price{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  justify-content:center;
+  gap:7px;
+  min-width:115px;
+}
+.cart-price .festival-discount-badge{
+  align-self:flex-end;
+}
+.cart-price-values{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:3px;
+  white-space:nowrap;
+}
+.cart-price-values del{
+  color:#7a7a7a;
+  font-size:13px;
+  font-weight:400;
+}
+.cart-price-values strong{
+  color:var(--green);
+  font-size:18px;
+  font-weight:700;
+}
+.cart-unit-price{
+  color:var(--muted);
+  font-size:12px;
+}
+@media(max-width:560px){
+  .cart-price{min-width:92px;gap:5px}
+  .cart-price-values strong{font-size:16px}
+}
