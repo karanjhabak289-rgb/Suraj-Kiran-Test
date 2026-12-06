@@ -591,6 +591,16 @@
           return;
         }
         if (!form.reportValidity()) return;
+        if (method.value === "self" && !deliveryPersonName.value.trim()) {
+          window.alert("Enter the delivery person's name.");
+          deliveryPersonName.focus();
+          return;
+        }
+        if (method.value === "courier" && !courierPartner.value.trim()) {
+          window.alert("Enter the courier partner name.");
+          courierPartner.focus();
+          return;
+        }
         const data = method.value === "self"
           ? {
               delivery_method: "self",
@@ -662,19 +672,19 @@
       Object.assign(updateData,dispatchDetails);
     }
     let {error} = await db.from("orders").update(updateData).eq("id",orderId);
-    let courierFieldsUnavailable=false;
+    let dispatchDetailsUnavailable=false;
     if(error && nextStatus==="Dispatched" && /courier_name|courier_tracking_number|courier_tracking_url|delivery_method|delivery_person_name|delivery_person_phone|schema cache/i.test(error.message||"")){
-      // Keep dispatch/status processing available while the courier-tracking migration is pending.
-      // This fallback saves only the status; courier details are NOT stored.
+      // Keep dispatch/status processing available while the delivery-details migration is pending.
+      // This fallback saves only the status; delivery details are NOT stored.
       const fallback=await db.from("orders").update({order_status:nextStatus}).eq("id",orderId);
       error=fallback.error;
-      courierFieldsUnavailable=!error;
+      dispatchDetailsUnavailable=!error;
     }
     if (error) { alert("Order status was not saved: " + error.message); select.value = previous; }
     else {
       select.dataset.current = nextStatus;
-      if(courierFieldsUnavailable){
-        alert("Order status was saved, but courier details were not saved because the tracking database setup is still pending. Customer tracking email was not sent.");
+      if(dispatchDetailsUnavailable){
+        alert("Order status was saved, but delivery details were not saved because the delivery database setup is still pending. Customer tracking email was not sent.");
       } else {
         const emailResult=await db.functions.invoke("order-notifications",{body:{action:"status_update",order_id:orderId}});
         if(emailResult.error || emailResult.data?.error) alert("Order status was saved, but the customer email could not be sent. Check the email service configuration.");
