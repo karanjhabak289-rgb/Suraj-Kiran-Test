@@ -37,19 +37,35 @@
   async function loadOrders(user){
     auth.hidden=true;content.hidden=false;byId("ordersSignedIn").textContent="Signed in as "+user.email;
     list.innerHTML='<div class="orders-panel">Loading your orders…</div>';
-    const {data:orders,error}=await db.from("orders")
-      .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,payment_status,order_status,cancellation_message,cancellation_requested_at,created_at")
+    let {data:orders,error}=await db.from("orders")
+      .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,discount_total,payment_method,payment_status,order_status,cancellation_message,cancellation_requested_at,created_at")
       .eq("customer_email",user.email).order("created_at",{ascending:false});
+    if(error && /discount_total/i.test(error.message||"")){
+      ({data:orders,error}=await db.from("orders")
+        .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,payment_status,order_status,cancellation_message,cancellation_requested_at,created_at")
+        .eq("customer_email",user.email).order("created_at",{ascending:false}));
+    }
     if(error){list.innerHTML='<div class="orders-panel"><strong>We could not load your orders.</strong><p class="orders-message">'+esc(error.message)+'</p><p class="orders-message">The customer order-history database setup may still be pending. Please contact us if you need help.</p></div>';return;}
     if(!orders?.length){list.innerHTML='<div class="orders-panel"><span class="eyebrow">WELCOME TO OUR FAMILY</span><h2>No orders yet!</h2><p>Discover the wonderful taste of Suraj Kiran Tea and become a part of our family. Your perfect cup is waiting for you.</p><a class="btn btn-primary" href="products.html">Explore Our Teas</a></div>';return;}
     const cards=await Promise.all(orders.map(async order=>{
-      const {data:items,error:itemError}=await db.from("order_items").select("id,product_id,product_name,quantity,unit_price").eq("order_id",order.id).order("created_at",{ascending:true});
-      const cod=Number(order.cod_charge??40),total=Number(order.total_amount||0),subtotal=Math.max(0,total-cod);
+      let {data:items,error:itemError}=await db.from("order_items").select("id,product_id,product_name,quantity,unit_price,original_unit_price,discount_percent,discount_amount").eq("order_id",order.id).order("created_at",{ascending:true});
+      if(itemError && /original_unit_price|discount_percent|discount_amount/i.test(itemError.message||"")){
+        ({data:items,error:itemError}=await db.from("order_items").select("id,product_id,product_name,quantity,unit_price").eq("order_id",order.id).order("created_at",{ascending:true}));
+      }
+      const cod=Number(order.cod_charge??40),total=Number(order.total_amount||0),netSubtotal=Math.max(0,total-cod);
+      const itemDiscountTotal=(items||[]).reduce((sum,item)=>sum+Number(item.discount_amount||0),0);
+      const discountTotal=Number(order.discount_total??itemDiscountTotal);
+      const originalSubtotal=netSubtotal+discountTotal;
       let itemHtml='<p class="orders-message">Item details could not be loaded.</p>';
       if(!itemError){
         itemHtml=(await Promise.all((items||[]).map(async item=>{
-          const panel=await reviewPanel(item,order);
-          return '<div class="order-product-item"><div class="order-line"><span>'+esc(item.product_name)+' × '+esc(item.quantity)+'</span><strong>'+money(Number(item.unit_price)*Number(item.quantity))+'</strong></div>'+panel+'</div>';
+          const panel=await reviewPanel(item,order),qty=Math.max(1,Number(item.quantity)||1);
+          const netUnit=Number(item.unit_price)||0,originalUnit=Number(item.original_unit_price??item.unit_price)||0;
+          const lineDiscount=Number(item.discount_amount??Math.max(0,(originalUnit-netUnit)*qty))||0;
+          const discountNote=lineDiscount>0
+            ? '<small class="orders-message">Original '+money(originalUnit*qty)+' · '+esc(Number(item.discount_percent)||0)+'% OFF · saved '+money(lineDiscount)+'</small>'
+            : '';
+          return '<div class="order-product-item"><div class="order-line"><span>'+esc(item.product_name)+' × '+esc(item.quantity)+'</span><strong>'+money(netUnit*qty)+'</strong></div>'+discountNote+panel+'</div>';
         }))).join("")||'<p class="orders-message">No item details found.</p>';
       }
       const cancelAction = order.order_status==="Pending"
@@ -57,7 +73,7 @@
         : order.order_status==="Processing"
           ? (order.cancellation_requested_at ? '<p class="orders-message">Cancellation request sent. Our team will review it.</p>' : '<button class="btn btn-ghost" type="button" data-cancel-order="'+esc(order.id)+'">Request cancellation</button>')
           : '';
-      return '<article class="order-card"><div class="order-head"><div><strong>Order placed</strong><div>'+esc(date(order.created_at))+'</div><div class="order-id">Order ID: '+esc(order.id)+'</div></div><div><div class="order-total">'+money(total)+'</div><div class="order-id">Total due on delivery</div></div></div>'+statusHtml(order.order_status||"Pending")+(order.order_status==="Cancelled"?'<div class="orders-panel"><strong>Cancellation message</strong><p>'+esc(order.cancellation_message||"This order was cancelled.")+'</p></div>':'')+(order.cancellation_requested_at?'<p class="orders-message">Cancellation request sent. Our team will review it.</p>':'')+'<div class="order-lines"><strong>Items ordered</strong>'+itemHtml+'</div><div class="order-line"><span>Product subtotal</span><span>'+money(subtotal)+'</span></div><div class="order-line"><span>COD charge</span><span>'+money(cod)+'</span></div><div class="order-meta"><span>Payment: '+esc(order.payment_method||"Cash on Delivery")+'</span><span>Payment status: '+esc(order.payment_status||"Pending")+'</span></div><div class="order-address"><strong>Delivery address</strong><br>'+esc(order.customer_name)+' · '+esc(order.phone)+'<br>'+esc(order.full_address)+' · PIN '+esc(order.postal_code)+'</div>'+cancelAction+'</article>';
+      return '<article class="order-card"><div class="order-head"><div><strong>Order placed</strong><div>'+esc(date(order.created_at))+'</div><div class="order-id">Order ID: '+esc(order.id)+'</div></div><div><div class="order-total">'+money(total)+'</div><div class="order-id">Total due on delivery</div></div></div>'+statusHtml(order.order_status||"Pending")+(order.order_status==="Cancelled"?'<div class="orders-panel"><strong>Cancellation message</strong><p>'+esc(order.cancellation_message||"This order was cancelled.")+'</p></div>':'')+(order.cancellation_requested_at?'<p class="orders-message">Cancellation request sent. Our team will review it.</p>':'')+'<div class="order-lines"><strong>Items ordered</strong>'+itemHtml+'</div><div class="order-line"><span>Original product subtotal</span><span>'+money(originalSubtotal)+'</span></div>'+(discountTotal>0?'<div class="order-line"><span>Festival discount</span><strong>− '+money(discountTotal)+'</strong></div>':'')+'<div class="order-line"><span>Discounted product subtotal</span><span>'+money(netSubtotal)+'</span></div><div class="order-line"><span>COD charge</span><span>'+money(cod)+'</span></div><div class="order-line"><strong>Total payable</strong><strong>'+money(total)+'</strong></div><div class="order-meta"><span>Payment: '+esc(order.payment_method||"Cash on Delivery")+'</span><span>Payment status: '+esc(order.payment_status||"Pending")+'</span></div><div class="order-address"><strong>Delivery address</strong><br>'+esc(order.customer_name)+' · '+esc(order.phone)+'<br>'+esc(order.full_address)+' · PIN '+esc(order.postal_code)+'</div>'+cancelAction+'</article>';
     }));
     list.innerHTML=cards.join("");
   }
