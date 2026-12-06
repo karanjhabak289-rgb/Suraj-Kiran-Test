@@ -549,9 +549,25 @@
     if (nextStatus === "Delivered" && !["Dispatched","Delivered"].includes(previous) && !window.confirm("This order has not been marked Dispatched. Marking it Delivered will still deduct its items from stock now. Continue?")) { select.value = previous; return; }
     if (nextStatus === "Returned" && !window.confirm("Confirm this order was returned? Any stock previously deducted for dispatch will be added back exactly once.")) { select.value = previous; return; }
     select.disabled = true;
-    const {error} = await db.from("orders").update({order_status:nextStatus}).eq("id",select.dataset.orderId);
+    const orderId=select.dataset.orderId;
+    const updateData={order_status:nextStatus};
+    if(nextStatus==="Dispatched"){
+      const courier=prompt("Courier partner name (optional):","")||"";
+      const trackingNumber=prompt("Courier tracking / AWB number (optional):","")||"";
+      const trackingUrl=prompt("Courier tracking URL (optional; must start with https://):","")||"";
+      if(trackingUrl && !/^https:\/\//i.test(trackingUrl)){alert("Tracking URL must start with https://. Status was not changed.");select.value=previous;select.disabled=false;return;}
+      updateData.courier_name=courier.trim().slice(0,100)||null;
+      updateData.courier_tracking_number=trackingNumber.trim().slice(0,120)||null;
+      updateData.courier_tracking_url=trackingUrl.trim().slice(0,500)||null;
+    }
+    const {error} = await db.from("orders").update(updateData).eq("id",orderId);
     if (error) { alert("Order status was not saved: " + error.message); select.value = previous; }
-    else { select.dataset.current = nextStatus; await loadDashboard(); }
+    else {
+      select.dataset.current = nextStatus;
+      const emailResult=await db.functions.invoke("order-notifications",{body:{action:"status_update",order_id:orderId}});
+      if(emailResult.error || emailResult.data?.error) alert("Order status was saved, but the customer email could not be sent. Check the email service configuration.");
+      await loadDashboard();
+    }
     select.disabled = false;
   });
   el("openNewProduct").addEventListener("click",()=>{
