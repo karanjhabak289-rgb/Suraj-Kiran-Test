@@ -1034,3 +1034,55 @@ p {
 
 /* Mobile browser ergonomics: prevent iOS input zoom and keep controls usable */
 @media(max-width:600px){input,textarea,select{font-size:16px!important}button,a,.btn{touch-action:manipulation}}
+
+
+/* Festival discount presentation: clear badge above aligned prices */
+.festival-price{
+  display:inline-flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+  vertical-align:middle;
+  line-height:1.15;
+  white-space:nowrap;
+}
+.festival-discount-badge{
+  display:inline-flex;
+  align-items:center;
+  width:max-content;
+  padding:4px 8px;
+  border-radius:4px;
+  background:#e8f3eb;
+  color:#17633c;
+  font:700 11px/1.2 Montserrat,Arial,sans-serif;
+  letter-spacing:.045em;
+}
+.festival-price-values{
+  display:inline-flex;
+  align-items:baseline;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.festival-price-values del{
+  color:#777;
+  font-size:.88em;
+  font-weight:400;
+}
+.festival-price-values strong{
+  color:var(--green);
+  font-weight:700;
+}
+.festival-pack-label{
+  display:inline-block;
+  margin-left:6px;
+  color:var(--muted);
+  font-size:.9em;
+  white-space:nowrap;
+}
+.cart-price .festival-price{
+  align-items:flex-end;
+}
+@media(max-width:560px){
+  .festival-discount-badge{font-size:10px;padding:4px 7px}
+  .festival-price-values{gap:6px}
+}
