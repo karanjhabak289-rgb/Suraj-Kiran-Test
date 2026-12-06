@@ -508,6 +508,27 @@
   el("refreshButton").addEventListener("click", loadDashboard);
   el("signOutButton").addEventListener("click", async () => { clearAdminExpiry(); await db.auth.signOut({scope:"local"}); signedOut(); });
   el("ordersBody").addEventListener("click", async event => {
+    const editDeliveryButton=event.target.closest("[data-edit-delivery]");
+    if(editDeliveryButton){
+      const orderId=editDeliveryButton.dataset.editDelivery;
+      editDeliveryButton.disabled=true;
+      const details=await collectDispatchDetails({...editDeliveryButton.dataset,editing:true});
+      if(!details){editDeliveryButton.disabled=false;return;}
+      const {error}=await db.from("orders").update(details).eq("id",orderId);
+      if(error){
+        alert("Delivery details were not saved. The delivery database migration may still be pending: "+error.message);
+        editDeliveryButton.disabled=false;
+        return;
+      }
+      const emailResult=await db.functions.invoke("order-notifications",{body:{action:"delivery_update",order_id:orderId}});
+      if(emailResult.error || emailResult.data?.error){
+        alert("Delivery details were saved, but the customer email could not be sent: "+(emailResult.data?.error||emailResult.error.message||"Unknown email error"));
+      } else {
+        alert("Delivery details saved. Customer email sent successfully.");
+      }
+      await loadDashboard();
+      return;
+    }
     const cancelButton=event.target.closest("[data-cancel-order]");
     if(cancelButton){
       const orderId=cancelButton.dataset.cancelOrder;
