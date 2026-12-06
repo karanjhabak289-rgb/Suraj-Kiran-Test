@@ -287,9 +287,10 @@ function priceMarkup(product, grams, showPack = false) {
   const percent = discountPercentFor(product, grams);
   const current = discountedPriceFor(product, grams);
   if (!percent) return rupees(original) + (showPack ? "/" + packLabel(grams) : "");
-  return '<span class="festival-price"><del>' + rupees(original) + '</del> <strong>' +
-    rupees(current) + '</strong><small>' + percent + '% OFF</small></span>' +
-    (showPack ? '<span class="small muted">/' + packLabel(grams) + '</span>' : '');
+  return '<span class="festival-price"><span class="festival-discount-badge">' + percent + '% OFF</span>' +
+    '<span class="festival-price-values"><del>' + rupees(original) + '</del><strong>' +
+    rupees(current) + '</strong></span></span>' +
+    (showPack ? '<span class="festival-pack-label">/' + packLabel(grams) + '</span>' : '');
 }
 
 function priceLabel(product, grams) {
