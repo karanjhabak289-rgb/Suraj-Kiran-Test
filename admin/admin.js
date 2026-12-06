@@ -502,6 +502,8 @@
       cancelButton.disabled=true;
       const {error}=await db.from("orders").update({order_status:"Cancelled",cancellation_message:message}).eq("id",orderId);
       if(error){cancelButton.disabled=false;alert("Order could not be cancelled: "+error.message);return;}
+      const emailResult=await db.functions.invoke("order-notifications",{body:{action:"status_update",order_id:orderId}});
+      if(emailResult.error || emailResult.data?.error) alert("Order was cancelled, but the customer email could not be sent.");
       await loadDashboard();return;
     }
     const button=event.target.closest("[data-order-details]");
