@@ -83,10 +83,10 @@ Deno.serve(async (req) => {
       }, 200, cors);
     }
 
-    if (action !== "confirmation" && action !== "status_update") return json({ error: "Unknown action." }, 400, cors);
+    if (action !== "confirmation" && action !== "status_update" && action !== "delivery_update") return json({ error: "Unknown action." }, 400, cors);
     if (!resendKey) return json({ error: "Email delivery is not configured yet. Add the Resend API key before enabling notifications." }, 503, cors);
 
-    if (action === "status_update") {
+    if (action === "status_update" || action === "delivery_update") {
       const authHeader = req.headers.get("authorization") || "";
       if (!authHeader.startsWith("Bearer ")) return json({ error: "Admin sign-in is required." }, 401, cors);
       const userClient = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -102,12 +102,31 @@ Deno.serve(async (req) => {
       .select("id,customer_email,customer_name,created_at,order_status,payment_status,payment_method,total_amount,cod_charge,courier_name,courier_tracking_number,courier_tracking_url,delivery_method,delivery_person_name,delivery_person_phone")
       .eq("id", orderId).maybeSingle();
     if (orderError || !order) return json({ error: "Order not found." }, 404, cors);
+    if (action === "delivery_update") {
+      if (order.order_status !== "Dispatched") return json({ error: "Delivery details can be updated only for dispatched orders." }, 409, cors);
+      if (order.delivery_method === "self" &&
+          (!clean(order.delivery_person_name, 100) || !/^[0-9]{10}$/.test(clean(order.delivery_person_phone, 10)))) {
+        return json({ error: "Self-delivery name and 10-digit mobile number are required." }, 422, cors);
+      }
+      if (order.delivery_method === "courier" && !clean(order.courier_name, 100)) {
+        return json({ error: "Courier partner name is required." }, 422, cors);
+      }
+      if (!order.delivery_method) return json({ error: "Choose Courier or Self Delivery before sending the email." }, 422, cors);
+    }
     const email = clean(body.email, 254).toLowerCase();
     if (action === "confirmation" && (!email || email !== String(order.customer_email || "").toLowerCase()))
       return json({ error: "The email does not match this order." }, 403, cors);
     const recipient = String(order.customer_email || "").toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return json({ error: "This order has no valid customer email." }, 400, cors);
-    const eventKey = action === "confirmation" ? "order_confirmed" : "status_" + String(order.order_status || "unknown").toLowerCase().replace(/[^a-z0-9]+/g,"_");
+    const deliveryFingerprint = [
+      order.delivery_method, order.delivery_person_name, order.delivery_person_phone,
+      order.courier_name, order.courier_tracking_number, order.courier_tracking_url
+    ].map(value => clean(value, 500)).join("|");
+    const eventKey = action === "confirmation"
+      ? "order_confirmed"
+      : action === "delivery_update"
+        ? "delivery_" + await hashToken(deliveryFingerprint)
+        : "status_" + String(order.order_status || "unknown").toLowerCase().replace(/[^a-z0-9]+/g,"_");
     const { data: prior } = await admin.from("order_notification_events").select("id").eq("order_id", order.id).eq("event_key", eventKey).maybeSingle();
     if (prior) return json({ sent: true, already_sent: true }, 200, cors);
     const { count } = await admin.from("order_tracking_tokens").select("id", { count: "exact", head: true })
@@ -126,16 +145,16 @@ Deno.serve(async (req) => {
       "<tr><td style='padding:8px 0;border-bottom:1px solid #e5e0d1'>" + esc(item.product_name) + " × " + esc(item.quantity) + "</td><td style='padding:8px 0;border-bottom:1px solid #e5e0d1;text-align:right'>" + money(Number(item.unit_price||0)*Number(item.quantity||0)) + "</td></tr>"
     ).join("");
     const isConfirmation = action === "confirmation";
-    const heading = isConfirmation ? "Thank you for your order!" : "Your order status has been updated";
+    const heading = isConfirmation ? "Thank you for your order!" : action === "delivery_update" ? "Your delivery details are ready" : "Your order status has been updated";
     const status = String(order.order_status || "Pending");
-    const intro = isConfirmation ? "We have received your order and will keep you updated as it moves forward." : (statusCopy[status] || "Your order status has been updated.");
+    const intro = isConfirmation ? "We have received your order and will keep you updated as it moves forward." : action === "delivery_update" ? "Your delivery details have been updated. Please find your delivery contact or courier information below." : (statusCopy[status] || "Your order status has been updated.");
     const deliveryDetails = order.delivery_method === "self"
       ? "<p><strong>Delivery method:</strong> Self Delivery<br><strong>Delivery person:</strong> " + esc(order.delivery_person_name || "Our delivery team") + (order.delivery_person_phone ? "<br><strong>Contact number:</strong> <a href='tel:" + esc(order.delivery_person_phone) + "'>" + esc(order.delivery_person_phone) + "</a>" : "") + "</p>"
       : (order.delivery_method === "courier" || order.courier_name || order.courier_tracking_number)
         ? "<p><strong>Delivery method:</strong> Courier<br><strong>Courier partner:</strong> " + esc(order.courier_name || "Courier partner") + (order.courier_tracking_number ? "<br><strong>Tracking / AWB:</strong> " + esc(order.courier_tracking_number) : "") + (order.courier_tracking_url && /^https:\/\//i.test(order.courier_tracking_url) ? "<br><a href='" + esc(order.courier_tracking_url) + "'>Track with courier</a>" : "") + "</p>"
         : "";
     const html = "<div style='margin:0;background:#fcf9f0;padding:28px 12px;font-family:Arial,sans-serif;color:#1c2420'><div style='max-width:600px;margin:auto;background:#fff;border:1px solid #e5e0d1;padding:28px'><p style='color:#2f6b4f;font-weight:bold;letter-spacing:2px'>SURAJ KIRAN TEA</p><h1 style='color:#123b2a;font-size:26px'>" + heading + "</h1><p>Namaste " + esc(order.customer_name) + ",</p><p>" + intro + "</p><p><strong>Order ID:</strong> " + esc(order.id) + "<br><strong>Current status:</strong> " + esc(status) + "</p>" + deliveryDetails + "<h3>Order summary</h3><table style='width:100%;border-collapse:collapse'>" + itemsHtml + "</table><p style='text-align:right'><strong>Order total: " + money(order.total_amount) + "</strong></p><p style='margin:28px 0'><a href='" + trackLink + "' style='display:inline-block;background:#123b2a;color:#fcf9f0;text-decoration:none;padding:15px 24px;border-radius:8px;font-weight:bold'>TRACK MY ORDER</a></p><p style='font-size:13px;color:#5c6b63'>This secure link expires in 45 days. It shows order progress and the delivery contact details shared for this shipment. Your delivery address and personal phone number remain private.</p><p>Warm regards,<br>Suraj Kiran Tea Team</p></div></div>";
-    const subject = isConfirmation ? "Order confirmed · Suraj Kiran Tea" : "Order " + status + " · Suraj Kiran Tea";
+    const subject = isConfirmation ? "Order confirmed · Suraj Kiran Tea" : action === "delivery_update" ? "Delivery details updated · Suraj Kiran Tea" : "Order " + status + " · Suraj Kiran Tea";
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" },
