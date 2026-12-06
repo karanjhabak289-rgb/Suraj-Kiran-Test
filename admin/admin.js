@@ -573,12 +573,24 @@
       updateData.courier_tracking_number=trackingNumber.trim().slice(0,120)||null;
       updateData.courier_tracking_url=trackingUrl.trim().slice(0,500)||null;
     }
-    const {error} = await db.from("orders").update(updateData).eq("id",orderId);
+    let {error} = await db.from("orders").update(updateData).eq("id",orderId);
+    let courierFieldsUnavailable=false;
+    if(error && nextStatus==="Dispatched" && /courier_name|courier_tracking_number|courier_tracking_url|schema cache/i.test(error.message||"")){
+      // Keep dispatch/status processing available while the courier-tracking migration is pending.
+      // This fallback saves only the status; courier details are NOT stored.
+      const fallback=await db.from("orders").update({order_status:nextStatus}).eq("id",orderId);
+      error=fallback.error;
+      courierFieldsUnavailable=!error;
+    }
     if (error) { alert("Order status was not saved: " + error.message); select.value = previous; }
     else {
       select.dataset.current = nextStatus;
-      const emailResult=await db.functions.invoke("order-notifications",{body:{action:"status_update",order_id:orderId}});
-      if(emailResult.error || emailResult.data?.error) alert("Order status was saved, but the customer email could not be sent. Check the email service configuration.");
+      if(courierFieldsUnavailable){
+        alert("Order status was saved, but courier details were not saved because the tracking database setup is still pending. Customer tracking email was not sent.");
+      } else {
+        const emailResult=await db.functions.invoke("order-notifications",{body:{action:"status_update",order_id:orderId}});
+        if(emailResult.error || emailResult.data?.error) alert("Order status was saved, but the customer email could not be sent. Check the email service configuration.");
+      }
       await loadDashboard();
     }
     select.disabled = false;
