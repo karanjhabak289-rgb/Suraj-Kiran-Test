@@ -903,7 +903,9 @@ function renderCart() {
           </div>
 
           <div class="cart-price">
-            <strong>${percent ? `<del>${rupees(originalSubtotal)}</del> ${rupees(subtotal)} <small>${percent}% OFF</small>` : rupees(subtotal)}</strong>
+            ${percent ? `<span class="festival-discount-badge">${percent}% OFF</span>
+              <div class="cart-price-values"><del>${rupees(originalSubtotal)}</del><strong>${rupees(subtotal)}</strong></div>
+              <small class="cart-unit-price">${rupees(discountedPriceFor(product, grams))} each</small>` : `<strong>${rupees(subtotal)}</strong>`}
           </div>
         </div>
       `;
@@ -1011,9 +1013,11 @@ function ensureCheckout(hasItems) {
       } else {
         localStorage.removeItem(savedKey);
       }
-      const placedSubtotal = summary.total;
+      const placedSubtotal = summary.originalTotal;
+      const placedDiscount = summary.discountTotal;
+      const placedNetSubtotal = summary.total;
       const placedCodCharge = COD_CHARGE;
-      const placedTotal = placedSubtotal + placedCodCharge;
+      const placedTotal = placedNetSubtotal + placedCodCharge;
       localStorage.removeItem(CART_KEY);
       updateCount();
       renderCart();
@@ -1023,6 +1027,10 @@ function ensureCheckout(hasItems) {
       const codElement = document.getElementById("codCharge");
       const totalElement = document.getElementById("cartTotal");
       if (subtotalElement) subtotalElement.textContent = rupees(placedSubtotal);
+      const discountElement = document.getElementById("festivalDiscountAmount");
+      const discountRow = document.getElementById("festivalDiscountRow");
+      if (discountElement) discountElement.textContent = "- " + rupees(placedDiscount);
+      if (discountRow) discountRow.hidden = placedDiscount <= 0;
       if (codElement) codElement.textContent = rupees(placedCodCharge);
       if (totalElement) totalElement.textContent = rupees(placedTotal);
       const cartItemsElement = document.getElementById("cartItems");
