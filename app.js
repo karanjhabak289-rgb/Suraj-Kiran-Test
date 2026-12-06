@@ -14,7 +14,7 @@ let PRODUCTS = [
     id: "premium-chai",
     name: "Premium Chai",
     category: "CTC Tea",
-    price: 540,
+    price: 544,
     sizes: [250, 500, 1000],
     images: [
       "premium_chai_front.webp",
