@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
     }
     const { error: logError } = await admin.from("order_notification_events").insert({ order_id: order.id, event_key: eventKey });
     if (logError) console.error("Notification log error", logError.message);
-    return json({ sent: true }, 200, cors);
+    return json({ sent: true, tracking_url: trackLink }, 200, cors);
   } catch (error) {
     console.error("Order notification error", error);
     return json({ error: "Something went wrong while preparing the order email." }, 500, cors);
