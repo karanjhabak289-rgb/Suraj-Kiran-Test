@@ -909,7 +909,8 @@ function renderCart() {
   if (totalElement) {
     totalElement.textContent = rupees(summary.total + (summary.lines.length ? COD_CHARGE : 0));
   const subtotalElement = document.getElementById("cartSubtotal");
-  if (subtotalElement) subtotalElement.textContent = rupees(summary.originalTotal);\n  const discountElement = document.getElementById("festivalDiscountAmount");\n  const discountRow = document.getElementById("festivalDiscountRow");\n  if (discountElement) discountElement.textContent = "- " + rupees(summary.discountTotal);\n  if (discountRow) discountRow.hidden = summary.discountTotal <= 0;
+  if (subtotalElement) subtotalElement.textContent = rupees(summary.originalTotal);
+  const discountElement = document.getElementById("festivalDiscountAmount");\n  const discountRow = document.getElementById("festivalDiscountRow");\n  if (discountElement) discountElement.textContent = "- " + rupees(summary.discountTotal);\n  if (discountRow) discountRow.hidden = summary.discountTotal <= 0;
   const codElement = document.getElementById("codCharge");
   if (codElement) codElement.textContent = summary.lines.length ? rupees(COD_CHARGE) : rupees(0);
   }
