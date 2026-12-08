@@ -127,8 +127,9 @@
     event.preventDefault();const button=byId("ordersSendLink");button.disabled=true;message.textContent="Sending secure sign-in link…";
     const email=byId("ordersEmail").value.trim().toLowerCase(),redirectTo=window.location.href.split("#")[0].split("?")[0];
     const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:redirectTo}});
-    button.disabled=false;if(error){message.textContent="Could not send the email: "+error.message;return;}
-    byId("ordersEmailForm").hidden=true;message.textContent="Sign-in link sent. Open your email and click the link on this device. Check Spam if it does not arrive.";
+    if(error){button.disabled=false;message.textContent="Could not send the email: "+error.message;return;}
+    button.textContent="✓ Sign-in link sent";button.disabled=true;button.setAttribute("aria-label","Sign-in link sent successfully");
+    byId("ordersEmailForm").hidden=true;message.textContent="✓ Request received. Please check your email and click the secure sign-in link once. You can return to this page after verification.";
   });
   byId("ordersRefresh").addEventListener("click",async()=>{const {data}=await db.auth.getSession();if(data.session?.user)await loadOrders(data.session.user);});
   byId("ordersSignOut").addEventListener("click",async()=>{await db.auth.signOut();content.hidden=true;auth.hidden=false;byId("ordersEmailForm").hidden=false;byId("ordersEmailForm").reset();message.textContent="You have signed out.";});
