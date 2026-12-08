@@ -9,6 +9,24 @@
 <link rel="stylesheet" href="styles.css?v=3">
 <style>
 .track-page{min-height:65vh;padding:48px 0 90px}.track-wrap{max-width:760px;margin:auto}.track-card{background:#fff;border:1px solid var(--line);padding:clamp(20px,5vw,38px);margin-top:24px}.track-status{display:inline-block;background:#edf5ed;color:var(--green);padding:8px 13px;border-radius:30px;font-weight:700}.track-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:28px 0}.track-step{border-top:4px solid var(--line);padding-top:10px;color:#87928b;font-size:13px}.track-step.done{border-color:var(--green2);color:var(--green);font-weight:700}.track-step.current{border-color:var(--gold);color:var(--green);font-weight:700}.track-item,.track-row{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}.track-muted{color:var(--muted);font-size:14px}.track-error{color:#9d302a}.track-action{display:inline-block;background:var(--green);color:var(--cream);padding:13px 20px;border-radius:8px;font-weight:700;margin-top:16px}@media(max-width:560px){.track-steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:18px}.track-step{font-size:12px}.track-page{padding-top:28px}}
+.delivery-card{position:relative;overflow:hidden;margin:28px 0;padding:26px 28px;background:linear-gradient(135deg,#f4f7ef 0%,#fffdf7 65%,#f3ead5 100%);border:1px solid #d9dfcf;border-left:5px solid var(--gold);border-radius:14px;box-shadow:0 12px 30px rgba(18,59,42,.07)}
+.delivery-card:after{content:"";position:absolute;width:190px;height:190px;border:1px solid rgba(200,164,77,.18);border-radius:50%;right:-75px;top:-95px;pointer-events:none}
+.delivery-card-top{display:flex;align-items:center;gap:13px;padding-bottom:20px;border-bottom:1px solid #e3e6da}
+.delivery-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;background:#123b2a;color:#fff;font-size:23px}
+.delivery-card-top>div{display:flex;flex-direction:column;gap:2px}
+.delivery-kicker,.delivery-label{font:700 10px Montserrat, sans-serif;letter-spacing:.13em;color:var(--green2)}
+.delivery-title{font:600 19px "Playfair Display",serif;color:var(--green)}
+.delivery-live{margin-left:auto;padding:6px 10px;border-radius:30px;background:#e5f1e6;color:#24643d;font:700 10px Montserrat,sans-serif;letter-spacing:.05em;white-space:nowrap}
+.delivery-person{display:flex;align-items:center;gap:13px;padding:21px 0}
+.delivery-avatar{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:50%;background:#e9dfc7;color:var(--green);font:700 20px "Playfair Display",serif}
+.delivery-person>div{display:flex;flex-direction:column;gap:3px}
+.delivery-person strong{font-size:17px;color:var(--ink)}
+.delivery-call{position:relative;z-index:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 16px;border:1px solid #cbd8cb;border-radius:9px;background:#fff;color:var(--green);font-weight:700}
+.delivery-call>span:first-child{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e8f2e9;font-size:17px}
+.delivery-call strong{margin-left:auto;font-size:14px;letter-spacing:.03em}
+.delivery-call:hover{background:#123b2a;color:#fff;border-color:#123b2a}
+@media(max-width:560px){.delivery-card{padding:20px 17px;margin:22px 0}.delivery-title{font-size:17px}.delivery-call{gap:8px}.delivery-call strong{width:100%;margin:0 0 0 38px}}
+
 </style>
 </head>
 <body>
@@ -27,5 +45,5 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script src="app.js?v=22"></script>
-<script src="track-order.js?v=3"></script>
+<script src="track-order.js?v=4"></script>
 </body></html>
