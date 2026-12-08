@@ -1047,7 +1047,7 @@ function ensureCheckout(hasItems) {
       let emailNotice = "A tracking link is being sent to " + escapeHtml(email) + ".";
       const emailResult = await db.functions.invoke("order-notifications", { body: { action: "confirmation", order_id: data, email } });
       if (emailResult.error || emailResult.data?.error) emailNotice = "Your order is safely saved. We could not send the email just now; please keep your Order ID and contact us if needed.";
-      const trackingHref = emailResult.data?.tracking_url || "my-orders.html";
+      const trackingHref = emailResult.data?.my_orders_url || "my-orders.html";
       success.innerHTML =
         "<h3>Thank you! Your order has been received.</h3>" +
         "<p>Your Order ID: <strong>" + escapeHtml(data) + "</strong></p>" +
