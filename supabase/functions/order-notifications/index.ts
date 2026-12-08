@@ -140,6 +140,7 @@ Deno.serve(async (req) => {
     });
     if (insertError) return json({ error: "Could not create a secure tracking link." }, 500, cors);
     const trackLink = baseUrl + "?token=" + encodeURIComponent(token);
+    const myOrdersUrl = origin.includes("github.io") ? origin + "/Suraj-Kiran-Test/my-orders.html" : origin + "/my-orders.html";
     const itemsResult = await admin.from("order_items").select("product_name,quantity,unit_price").eq("order_id",order.id).order("created_at",{ascending:true});
     const itemsHtml = (itemsResult.data || []).map((item: any) =>
       "<tr><td style='padding:8px 0;border-bottom:1px solid #e5e0d1'>" + esc(item.product_name) + " × " + esc(item.quantity) + "</td><td style='padding:8px 0;border-bottom:1px solid #e5e0d1;text-align:right'>" + money(Number(item.unit_price||0)*Number(item.quantity||0)) + "</td></tr>"
@@ -153,7 +154,7 @@ Deno.serve(async (req) => {
       : (order.delivery_method === "courier" || order.courier_name || order.courier_tracking_number)
         ? "<p><strong>Delivery method:</strong> Courier<br><strong>Courier partner:</strong> " + esc(order.courier_name || "Courier partner") + (order.courier_tracking_number ? "<br><strong>Tracking / AWB:</strong> " + esc(order.courier_tracking_number) : "") + (order.courier_tracking_url && /^https:\/\//i.test(order.courier_tracking_url) ? "<br><a href='" + esc(order.courier_tracking_url) + "'>Track with courier</a>" : "") + "</p>"
         : "";
-    const html = "<div style='margin:0;background:#fcf9f0;padding:28px 12px;font-family:Arial,sans-serif;color:#1c2420'><div style='max-width:600px;margin:auto;background:#fff;border:1px solid #e5e0d1;padding:28px'><p style='color:#2f6b4f;font-weight:bold;letter-spacing:2px'>SURAJ KIRAN TEA</p><h1 style='color:#123b2a;font-size:26px'>" + heading + "</h1><p>Namaste " + esc(order.customer_name) + ",</p><p>" + intro + "</p><p><strong>Order ID:</strong> " + esc(order.id) + "<br><strong>Current status:</strong> " + esc(status) + "</p>" + deliveryDetails + "<h3>Order summary</h3><table style='width:100%;border-collapse:collapse'>" + itemsHtml + "</table><p style='text-align:right'><strong>Order total: " + money(order.total_amount) + "</strong></p><p style='margin:28px 0'><a href='" + trackLink + "' style='display:inline-block;background:#123b2a;color:#fcf9f0;text-decoration:none;padding:15px 24px;border-radius:8px;font-weight:bold'>TRACK MY ORDER</a></p><p style='font-size:13px;color:#5c6b63'>This secure link expires in 45 days. It shows order progress and the delivery contact details shared for this shipment. Your delivery address and personal phone number remain private.</p><p>Warm regards,<br>Suraj Kiran Tea Team</p></div></div>";
+    const html = "<div style='margin:0;background:#fcf9f0;padding:28px 12px;font-family:Arial,sans-serif;color:#1c2420'><div style='max-width:600px;margin:auto;background:#fff;border:1px solid #e5e0d1;padding:28px'><p style='color:#2f6b4f;font-weight:bold;letter-spacing:2px'>SURAJ KIRAN TEA</p><h1 style='color:#123b2a;font-size:26px'>" + heading + "</h1><p>Namaste " + esc(order.customer_name) + ",</p><p>" + intro + "</p><p><strong>Order ID:</strong> " + esc(order.id) + "<br><strong>Current status:</strong> " + esc(status) + "</p>" + deliveryDetails + "<h3>Order summary</h3><table style='width:100%;border-collapse:collapse'>" + itemsHtml + "</table><p style='text-align:right'><strong>Order total: " + money(order.total_amount) + "</strong></p><p style='margin:28px 0'><a href='" + myOrdersUrl + "' style='display:inline-block;background:#123b2a;color:#fcf9f0;text-decoration:none;padding:15px 24px;border-radius:8px;font-weight:bold'>MY ORDERS · TRACK &amp; REVIEW</a></p><p style='font-size:13px;color:#5c6b63'>This secure link expires in 45 days. It shows order progress and the delivery contact details shared for this shipment. Your delivery address and personal phone number remain private.</p><p>Warm regards,<br>Suraj Kiran Tea Team</p></div></div>";
     const subject = isConfirmation ? "Order confirmed · Suraj Kiran Tea" : action === "delivery_update" ? "Delivery details updated · Suraj Kiran Tea" : "Order " + status + " · Suraj Kiran Tea";
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -168,7 +169,7 @@ Deno.serve(async (req) => {
     }
     const { error: logError } = await admin.from("order_notification_events").insert({ order_id: order.id, event_key: eventKey });
     if (logError) console.error("Notification log error", logError.message);
-    return json({ sent: true, tracking_url: trackLink }, 200, cors);
+    return json({ sent: true, tracking_url: trackLink, my_orders_url: myOrdersUrl }, 200, cors);
   } catch (error) {
     console.error("Order notification error", error);
     return json({ error: "Something went wrong while preparing the order email." }, 500, cors);
