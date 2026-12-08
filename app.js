@@ -34,7 +34,7 @@ let PRODUCTS = [
     name: "Dhaba Chai",
     category: "CTC Tea",
     price: 449,
-    priceBasisGrams: 250,
+    priceBasisGrams: 1000,
     inStock: false,
     sizes: [250, 500, 1000],
     images: [
