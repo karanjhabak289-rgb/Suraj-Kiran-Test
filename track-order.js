@@ -24,7 +24,7 @@
       if(names.length){
         const {data:products}=await db.from("products").select("name,slug").in("name",names).eq("is_active",true);
         const links=(products||[]).map(p=>'<a class="review-product-link" href="product.html?id='+encodeURIComponent(p.slug)+'#customerReviews"><span>'+esc(p.name)+'</span><strong>Rate this tea <span aria-hidden="true">→</span></strong></a>').join("");
-        reviewPanel='<section class="order-review-card"><span class="review-card-kicker">YOUR FEEDBACK MATTERS</span><h3>How did you enjoy your tea?</h3><p>Your order is complete. Share a star rating and review to help other tea lovers choose.</p>'+(links||'<a class="track-action" href="products.html">Explore our teas</a>')+'<p class="review-card-note">Sign in with the email used for this order. Only verified delivered purchases can be reviewed.</p></section>';
+        reviewPanel='<section class="order-review-card"><span class="review-card-kicker">YOUR FEEDBACK MATTERS</span><h3>How did you enjoy your tea?</h3><p>Your order is complete. Open your personal order history to rate your purchase, write a comment and upload photos.</p><a class="review-product-link" href="my-orders.html"><span>My Orders</span><strong>Track &amp; review your purchase →</strong></a><p class="review-card-note">Sign in once with the email used for this order. Your order history will appear together in one place.</p></section>';
       }
     }else if(status==="Delivered"){
       reviewPanel='<section class="order-review-card"><span class="review-card-kicker">YOUR FEEDBACK MATTERS</span><h3>Enjoying your tea?</h3><p>You can rate your purchase once payment is marked as complete.</p></section>';
