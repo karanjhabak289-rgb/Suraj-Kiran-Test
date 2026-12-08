@@ -26,6 +26,16 @@
 .delivery-call strong{margin-left:auto;font-size:14px;letter-spacing:.03em}
 .delivery-call:hover{background:#123b2a;color:#fff;border-color:#123b2a}
 @media(max-width:560px){.delivery-card{padding:20px 17px;margin:22px 0}.delivery-title{font-size:17px}.delivery-call{gap:8px}.delivery-call strong{width:100%;margin:0 0 0 38px}}
+.order-review-card{margin:28px 0;padding:28px;background:linear-gradient(135deg,#123b2a,#24543d);border-radius:15px;color:#fff;box-shadow:0 14px 32px rgba(18,59,42,.13)}
+.order-review-card h3{margin:7px 0 8px;color:#fff;font:600 25px "Playfair Display",serif}
+.order-review-card>p{color:#e1eae3;font-size:15px}
+.review-card-kicker{font:700 10px Montserrat,sans-serif;letter-spacing:.15em;color:#e2c77f}
+.review-product-link{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:10px;padding:14px 16px;background:#fff;color:var(--green);border:1px solid rgba(255,255,255,.25);border-radius:9px;font-weight:700}
+.review-product-link strong{color:#236344;white-space:nowrap}
+.review-product-link:hover{background:#f5f0e2}
+.order-review-card .review-card-note{margin:14px 0 0;font-size:12px;color:#d1dfd5}
+@media(max-width:560px){.order-review-card{padding:21px 17px}.order-review-card h3{font-size:22px}.review-product-link{align-items:flex-start;flex-direction:column;gap:4px}}
+
 
 </style>
 </head>
@@ -45,5 +55,5 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script src="app.js?v=22"></script>
-<script src="track-order.js?v=4"></script>
+<script src="track-order.js?v=5"></script>
 </body></html>
