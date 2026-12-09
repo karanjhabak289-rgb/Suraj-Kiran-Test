@@ -1000,3 +1000,194 @@ p {
 
   .page-hero { padding: 60px 0; }
 }
+
+/* CUSTOMER REVIEWS */
+.sk-reviews{margin:58px auto 20px;max-width:980px;padding:48px 0;border-top:1px solid var(--line)}
+.sk-reviews-head{max-width:720px;margin-bottom:28px}
+.sk-reviews-head h2{font-size:clamp(30px,4vw,42px);margin:8px 0 12px}
+.sk-reviews-head p{line-height:1.7}
+.sk-review-summary{background:#f6f3ea;border:1px solid var(--line);padding:22px;margin-bottom:22px}
+.sk-review-score{display:flex;align-items:center;gap:16px;flex-wrap:wrap;color:var(--green)}
+.sk-review-score strong{font:700 38px Montserrat,sans-serif}
+.sk-review-score span:last-child{font-size:13px;color:var(--muted)}
+.sk-stars{color:#b18a36;letter-spacing:2px;font-size:19px;white-space:nowrap}
+.sk-no-reviews{margin:0;color:var(--muted)}
+.sk-review-card{padding:22px 0;border-bottom:1px solid var(--line)}
+.sk-review-card-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.sk-review-card p{line-height:1.8;white-space:normal}
+.sk-review-card .small{display:block}
+.sk-review-photos{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+.sk-review-photo{width:104px;height:104px;border:1px solid var(--line);background:#f6f3ea;padding:0;cursor:zoom-in;overflow:hidden}
+.sk-review-photo img{width:100%;height:100%;object-fit:cover}
+.sk-review-form-wrap{margin-top:38px;padding:28px;background:#f6f3ea;border:1px solid var(--line)}
+.sk-review-form-wrap h3{font:600 26px "Playfair Display",serif;color:var(--green);margin:0 0 14px}
+.sk-review-form-wrap p{line-height:1.7}
+.sk-review-form-wrap label{display:block;font-size:13px;font-weight:700;color:var(--green);margin:18px 0 8px}
+.sk-review-form-wrap input,.sk-review-form-wrap select,.sk-review-form-wrap textarea{display:block;width:100%;max-width:620px;padding:13px;border:1px solid var(--line);background:#fff;color:var(--ink);margin-top:7px}
+.sk-review-form-wrap input[type=file]{padding:10px}
+.sk-review-form-wrap button{margin-top:16px}
+.sk-review-lightbox{width:min(92vw,900px);max-width:900px;max-height:90vh;border:0;padding:48px 14px 14px;background:#101810}
+.sk-review-lightbox::backdrop{background:#000d}
+.sk-review-lightbox img{display:block;max-width:100%;max-height:78vh;margin:auto;object-fit:contain}
+.sk-review-lightbox button{position:absolute;right:12px;top:8px;border:0;background:transparent;color:#fff;font-size:32px;cursor:pointer}
+@media(max-width:560px){.sk-reviews{margin-top:38px;padding-top:34px}.sk-review-form-wrap{padding:20px}.sk-review-score{gap:9px}.sk-review-score strong{font-size:32px}.sk-review-photo{width:84px;height:84px}}
+
+/* Mobile browser ergonomics: prevent iOS input zoom and keep controls usable */
+@media(max-width:600px){input,textarea,select{font-size:16px!important}button,a,.btn{touch-action:manipulation}}
+
+
+/* Festival discount presentation: clear badge above aligned prices */
+.festival-price{
+  display:inline-flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+  vertical-align:middle;
+  line-height:1.15;
+  white-space:nowrap;
+}
+.festival-discount-badge{
+  display:inline-flex;
+  align-items:center;
+  width:max-content;
+  padding:4px 8px;
+  border-radius:4px;
+  background:#e8f3eb;
+  color:#17633c;
+  font:700 11px/1.2 Montserrat,Arial,sans-serif;
+  letter-spacing:.045em;
+}
+.festival-price-values{
+  display:inline-flex;
+  align-items:baseline;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.festival-price-values del{
+  color:#777;
+  font-size:.88em;
+  font-weight:400;
+}
+.festival-price-values strong{
+  color:var(--green);
+  font-weight:700;
+}
+.festival-pack-label{
+  display:inline-block;
+  margin-left:6px;
+  color:var(--muted);
+  font-size:.9em;
+  white-space:nowrap;
+}
+.cart-price .festival-price{
+  align-items:flex-end;
+}
+@media(max-width:560px){
+  .festival-discount-badge{font-size:10px;padding:4px 7px}
+  .festival-price-values{gap:6px}
+}
+
+
+/* Strong layout reset for product-card festival prices */
+.product-card .festival-price,
+.product-grid .festival-price,
+.festival-price{
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  justify-content:flex-start !important;
+  gap:7px !important;
+  width:max-content !important;
+  max-width:100%;
+  white-space:normal !important;
+  vertical-align:top;
+  line-height:1.25 !important;
+}
+.festival-price .festival-discount-badge{
+  display:block !important;
+  margin:0 0 1px !important;
+  padding:5px 9px !important;
+  border-radius:4px;
+  background:#e7f1e9 !important;
+  color:#17633c !important;
+  font-size:11px !important;
+  font-weight:800 !important;
+  line-height:1.2 !important;
+  white-space:nowrap;
+}
+.festival-price .festival-price-values{
+  display:flex !important;
+  flex-direction:row !important;
+  align-items:baseline !important;
+  gap:9px !important;
+  margin:0 !important;
+  white-space:nowrap;
+}
+.festival-price .festival-price-values del{
+  display:inline-block;
+  margin:0 !important;
+}
+.festival-price .festival-price-values strong{
+  display:inline-block;
+  margin:0 !important;
+}
+.festival-pack-label{
+  display:block !important;
+  margin:2px 0 0 !important;
+  white-space:nowrap;
+}
+.product-card .festival-pack-label,
+.product-grid .festival-pack-label{
+  margin-left:0 !important;
+}
+
+
+/* Festival offer layout in product detail and shopping bag */
+.detail-price .festival-price{
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  gap:8px !important;
+  white-space:normal !important;
+}
+.detail-price .festival-price-values{
+  display:flex !important;
+  align-items:baseline !important;
+  gap:10px !important;
+}
+.cart-price{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  justify-content:center;
+  gap:7px;
+  min-width:115px;
+}
+.cart-price .festival-discount-badge{
+  align-self:flex-end;
+}
+.cart-price-values{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:3px;
+  white-space:nowrap;
+}
+.cart-price-values del{
+  color:#7a7a7a;
+  font-size:13px;
+  font-weight:400;
+}
+.cart-price-values strong{
+  color:var(--green);
+  font-size:18px;
+  font-weight:700;
+}
+.cart-unit-price{
+  color:var(--muted);
+  font-size:12px;
+}
+@media(max-width:560px){
+  .cart-price{min-width:92px;gap:5px}
+  .cart-price-values strong{font-size:16px}
+}

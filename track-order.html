@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Track Your Order | Suraj Kiran Tea</title>
+<link rel="stylesheet" href="styles.css?v=3">
+<style>
+.track-page{min-height:65vh;padding:48px 0 90px}.track-wrap{max-width:760px;margin:auto}.track-card{background:#fff;border:1px solid var(--line);padding:clamp(20px,5vw,38px);margin-top:24px}.track-status{display:inline-block;background:#edf5ed;color:var(--green);padding:8px 13px;border-radius:30px;font-weight:700}.track-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:28px 0}.track-step{border-top:4px solid var(--line);padding-top:10px;color:#87928b;font-size:13px}.track-step.done{border-color:var(--green2);color:var(--green);font-weight:700}.track-step.current{border-color:var(--gold);color:var(--green);font-weight:700}.track-item,.track-row{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}.track-muted{color:var(--muted);font-size:14px}.track-error{color:#9d302a}.track-action{display:inline-block;background:var(--green);color:var(--cream);padding:13px 20px;border-radius:8px;font-weight:700;margin-top:16px}@media(max-width:560px){.track-steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:18px}.track-step{font-size:12px}.track-page{padding-top:28px}}
+.delivery-card{position:relative;overflow:hidden;margin:28px 0;padding:26px 28px;background:linear-gradient(135deg,#f4f7ef 0%,#fffdf7 65%,#f3ead5 100%);border:1px solid #d9dfcf;border-left:5px solid var(--gold);border-radius:14px;box-shadow:0 12px 30px rgba(18,59,42,.07)}
+.delivery-card:after{content:"";position:absolute;width:190px;height:190px;border:1px solid rgba(200,164,77,.18);border-radius:50%;right:-75px;top:-95px;pointer-events:none}
+.delivery-card-top{display:flex;align-items:center;gap:13px;padding-bottom:20px;border-bottom:1px solid #e3e6da}
+.delivery-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;background:#123b2a;color:#fff;font-size:23px}
+.delivery-card-top>div{display:flex;flex-direction:column;gap:2px}
+.delivery-kicker,.delivery-label{font:700 10px Montserrat, sans-serif;letter-spacing:.13em;color:var(--green2)}
+.delivery-title{font:600 19px "Playfair Display",serif;color:var(--green)}
+.delivery-live{margin-left:auto;padding:6px 10px;border-radius:30px;background:#e5f1e6;color:#24643d;font:700 10px Montserrat,sans-serif;letter-spacing:.05em;white-space:nowrap}
+.delivery-person{display:flex;align-items:center;gap:13px;padding:21px 0}
+.delivery-avatar{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:50%;background:#e9dfc7;color:var(--green);font:700 20px "Playfair Display",serif}
+.delivery-person>div{display:flex;flex-direction:column;gap:3px}
+.delivery-person strong{font-size:17px;color:var(--ink)}
+.delivery-call{position:relative;z-index:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 16px;border:1px solid #cbd8cb;border-radius:9px;background:#fff;color:var(--green);font-weight:700}
+.delivery-call>span:first-child{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e8f2e9;font-size:17px}
+.delivery-call strong{margin-left:auto;font-size:14px;letter-spacing:.03em}
+.delivery-call:hover{background:#123b2a;color:#fff;border-color:#123b2a}
+@media(max-width:560px){.delivery-card{padding:20px 17px;margin:22px 0}.delivery-title{font-size:17px}.delivery-call{gap:8px}.delivery-call strong{width:100%;margin:0 0 0 38px}}
+.order-review-card{margin:28px 0;padding:28px;background:linear-gradient(135deg,#123b2a,#24543d);border-radius:15px;color:#fff;box-shadow:0 14px 32px rgba(18,59,42,.13)}
+.order-review-card h3{margin:7px 0 8px;color:#fff;font:600 25px "Playfair Display",serif}
+.order-review-card>p{color:#e1eae3;font-size:15px}
+.review-card-kicker{font:700 10px Montserrat,sans-serif;letter-spacing:.15em;color:#e2c77f}
+.review-product-link{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:10px;padding:14px 16px;background:#fff;color:var(--green);border:1px solid rgba(255,255,255,.25);border-radius:9px;font-weight:700}
+.review-product-link strong{color:#236344;white-space:nowrap}
+.review-product-link:hover{background:#f5f0e2}
+.order-review-card .review-card-note{margin:14px 0 0;font-size:12px;color:#d1dfd5}
+@media(max-width:560px){.order-review-card{padding:21px 17px}.order-review-card h3{font-size:22px}.review-product-link{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+</style>
+</head>
+<body>
+<header class="site-header"><div class="container nav">
+<button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
+<a class="brand" href="index.html"><img src="Logo.png" alt="Suraj Kiran"></a>
+<nav id="mainNav"><a href="index.html">Home</a><a href="products.html">Our Teas</a><a href="about.html">About Us</a><a href="contact.html">Contact</a></nav>
+<div class="nav-actions"><a class="cart-link" href="cart.html">Bag <span id="cartCount">0</span></a></div>
+</div></header>
+<main class="track-page"><div class="container track-wrap">
+<span class="eyebrow">SURAJ KIRAN TEA</span><h1 style="font-size:clamp(36px,6vw,58px)">Track your order.</h1>
+<p class="track-muted">Your secure order progress, without signing in.</p>
+<section id="trackResult" class="track-card" aria-live="polite"><p>Checking your secure tracking link…</p></section>
+</div></main>
+<footer class="footer"><div class="container footer-bottom">© 2026 Suraj Kiran. All Rights Reserved.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script src="app.js?v=22"></script>
+<script src="track-order.js?v=6"></script>
+</body></html>
