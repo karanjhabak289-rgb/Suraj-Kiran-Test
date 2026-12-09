@@ -123,13 +123,45 @@
     if(error){if(paths.length)await db.storage.from("review-photos").remove(paths);status.textContent="Review could not be submitted: "+error.message;button.disabled=false;button.textContent="Submit review";return;}
     form.outerHTML='<div class="review-submitted" role="status">✓ Thank you! Your review has been submitted and will appear after admin approval.</div>';
   });
+  const signInCooldownMs = 3 * 60 * 1000;
+  async function signInCooldownKey(email) {
+    const bytes = new TextEncoder().encode(email);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const hash = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+    return "sk-my-orders-signin-" + hash;
+  }
+  function showSignInSent(button, text) {
+    button.textContent = "✓ Request already sent";
+    button.disabled = true;
+    button.setAttribute("aria-label", "Sign-in request already sent");
+    byId("ordersEmailForm").hidden = true;
+    message.textContent = text;
+  }
   byId("ordersEmailForm").addEventListener("submit",async event=>{
-    event.preventDefault();const button=byId("ordersSendLink");button.disabled=true;message.textContent="Sending secure sign-in link…";
-    const email=byId("ordersEmail").value.trim().toLowerCase(),redirectTo=window.location.href.split("#")[0].split("?")[0];
-    const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:redirectTo}});
-    if(error){button.disabled=false;message.textContent="Could not send the email: "+error.message;return;}
-    button.textContent="✓ Sign-in link sent";button.disabled=true;button.setAttribute("aria-label","Sign-in link sent successfully");
-    byId("ordersEmailForm").hidden=true;message.textContent="✓ Request received. Please check your email and click the secure sign-in link once. You can return to this page after verification.";
+    event.preventDefault();
+    const button=byId("ordersSendLink");
+    const email=byId("ordersEmail").value.trim().toLowerCase();
+    if(!email){byId("ordersEmail").focus();return;}
+    button.disabled=true;
+    message.textContent="Sending secure sign-in link…";
+    try {
+      const cooldownKey=await signInCooldownKey(email);
+      const requestedUntil=Number(localStorage.getItem(cooldownKey)||0);
+      if(requestedUntil>Date.now()){
+        const seconds=Math.ceil((requestedUntil-Date.now())/1000);
+        showSignInSent(button,"✓ Your request has already been received. Please check your inbox and spam folder. For security, another link can be requested in "+seconds+" seconds.");
+        return;
+      }
+      const redirectTo=window.location.href.split("#")[0].split("?")[0];
+      const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:redirectTo}});
+      if(error){button.disabled=false;message.textContent="Could not send the email: "+error.message;return;}
+      localStorage.setItem(cooldownKey,String(Date.now()+signInCooldownMs));
+      showSignInSent(button,"✓ Request received. Please check your email (including Spam/Promotions) and open the secure sign-in link once. For security, another link request will be available after 3 minutes.");
+    } catch(error) {
+      button.disabled=false;
+      message.textContent="We could not complete the request. Please check your connection and try again.";
+      console.error("My Orders sign-in request error",error);
+    }
   });
   byId("ordersRefresh").addEventListener("click",async()=>{const {data}=await db.auth.getSession();if(data.session?.user)await loadOrders(data.session.user);});
   byId("ordersSignOut").addEventListener("click",async()=>{await db.auth.signOut();content.hidden=true;auth.hidden=false;byId("ordersEmailForm").hidden=false;byId("ordersEmailForm").reset();message.textContent="You have signed out.";});
