@@ -410,6 +410,8 @@ function galleryHtml(product, detail = false, grams = defaultGrams(product)) {
             src="${escapeHtml(image)}"
             alt="${escapeHtml(product.name)} image ${index + 1}"
             loading="${detail && index === 0 ? "eager" : "lazy"}"
+            decoding="async"
+            fetchpriority="${detail && index === 0 ? "high" : "low"}"
             draggable="false"
           >
         `).join("")}
@@ -1196,14 +1198,24 @@ function setupNavigation() {
 
 /* INITIALISE WEBSITE */
 
-async function initialiseWebsite() {
-  await loadProductsFromSupabase();
-  await loadFestivalDiscounts();
+function renderWebsiteContent() {
   renderProducts();
   renderProductDetails();
   renderCart();
   updateCount();
+}
+
+function initialiseWebsite() {
+  // Render the built-in catalogue immediately so the page is useful while
+  // remote product and promotion data are loading.
   setupNavigation();
+  renderWebsiteContent();
+
+  // Fetch catalogue and promotions together instead of waiting for two
+  // sequential network round-trips before showing the page.
+  Promise.all([loadProductsFromSupabase(), loadFestivalDiscounts()])
+    .then(renderWebsiteContent)
+    .catch(error => console.warn("Website data refresh failed; keeping the built-in catalogue.", error));
 }
 
 if (document.readyState === "loading") {
