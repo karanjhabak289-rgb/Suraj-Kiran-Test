@@ -407,7 +407,7 @@ function galleryHtml(product, detail = false, grams = defaultGrams(product)) {
 
         ${images.map((image, index) => `
           <img
-            src="${escapeHtml(image)}"
+            ${detail && index === 0 ? 'src="' + escapeHtml(image) + '"' : index === 0 ? 'data-src="' + escapeHtml(image) + '"' : 'data-gallery-src="' + escapeHtml(image) + '"'}
             alt="${escapeHtml(product.name)} image ${index + 1}"
             loading="${detail && index === 0 ? "eager" : "lazy"}"
             decoding="async"
@@ -446,6 +446,38 @@ function galleryHtml(product, detail = false, grams = defaultGrams(product)) {
       ` : ""}
     </div>
   `;
+}
+
+let galleryImageObserver = null;
+
+function loadGalleryImage(img) {
+  if (!img) return;
+  const source = img.dataset.src || img.dataset.gallerySrc;
+  if (!source) return;
+  img.src = source;
+  delete img.dataset.src;
+  delete img.dataset.gallerySrc;
+}
+
+function observeLazyGalleryImages(root = document) {
+  if (galleryImageObserver) galleryImageObserver.disconnect();
+  const images = root.querySelectorAll("img[data-src]");
+  if (!images.length) return;
+
+  if (!("IntersectionObserver" in window)) {
+    images.forEach(loadGalleryImage);
+    return;
+  }
+
+  galleryImageObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      loadGalleryImage(entry.target);
+      galleryImageObserver.unobserve(entry.target);
+    });
+  }, { rootMargin: "120px 0px" });
+
+  images.forEach(img => galleryImageObserver.observe(img));
 }
 
 function moveGallery(button, direction) {
@@ -489,6 +521,7 @@ function updateGalleryDots(slider) {
   if (!gallery || !slider.clientWidth) return;
 
   const active = Math.round(slider.scrollLeft / slider.clientWidth);
+  loadGalleryImage(slider.querySelectorAll("img")[active]);
 
   gallery.querySelectorAll(".gallery-dot").forEach((dot, index) => {
     dot.classList.toggle("active", index === active);
@@ -1203,6 +1236,7 @@ function renderWebsiteContent() {
   renderProductDetails();
   renderCart();
   updateCount();
+  observeLazyGalleryImages();
 }
 
 function initialiseWebsite() {
