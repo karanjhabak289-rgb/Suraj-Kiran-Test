@@ -637,7 +637,7 @@ function renderProductDetails() {
   document.title = product.name + " | Suraj Kiran Tea";
 
   const productFullDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
-  const rawSeoDescription = String(product.shortDescription || product.desc || productFullDescription).replace(/\\s+/g, " ").trim();
+  const rawSeoDescription = String(product.shortDescription || product.desc || productFullDescription).replace(/\s+/g, " ").trim();
   const productDescription = rawSeoDescription.length > 160
     ? rawSeoDescription.slice(0, rawSeoDescription.lastIndexOf(" ", 157) > 80 ? rawSeoDescription.lastIndexOf(" ", 157) : 157).replace(/[.,;: -]+$/, "") + "…"
     : rawSeoDescription;
