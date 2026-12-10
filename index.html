@@ -9,6 +9,8 @@
 <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
 <link rel="shortcut icon" href="/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://lnnpyrwehapizzwkaeyk.supabase.co">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
@@ -52,7 +54,7 @@
     <button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false">☰</button>
 
     <a class="brand" href="index.html">
-      <img src="Logo.png" alt="Suraj Kiran">
+      <img src="Logo.png" alt="Suraj Kiran" decoding="async">
     </a>
 
     <nav id="mainNav">
@@ -104,7 +106,7 @@
       <div class="hero-art hero-photo">
         <img
           class="hero-cup-image"
-          src="cup with green background.jpg"
+          src="cup with green background.jpg" loading="eager" decoding="async" fetchpriority="high"
           alt="Suraj Kiran tea cup"
         >
 
@@ -150,7 +152,7 @@
     <div class="container split">
 
       <div class="art-panel plantation">
-        <img src="leaves.png" alt="Tea leaves">
+        <img src="leaves.png" alt="Tea leaves" loading="lazy" decoding="async">
         <span>FROM LEAF</span>
         <strong>TO YOUR CUP</strong>
       </div>
@@ -280,7 +282,7 @@
 
     <div>
       <a class="brand brand-light" href="index.html">
-        <img src="Logo.png" alt="Suraj Kiran">
+        <img src="Logo.png" alt="Suraj Kiran" loading="lazy" decoding="async">
       </a>
       <p>Premium tea for everyday moments.</p>
     </div>
@@ -315,7 +317,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 <script src="assistant.js?v=8"></script>
 </body>
 </html>
