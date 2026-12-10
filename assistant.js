@@ -134,7 +134,7 @@
       }
       return productCardText(p)+"\n\n"+(p.description||p.desc||"Ask me if you'd like preparation tips or help choosing a pack.");
     }
-    if(/choose|recommend|suggest|which tea|best tea|help me choose|like/.test(q)){
+    if(/choose|recommend|suggest|which tea|best tea|help me choose|like|prefer|floral infusion|evening flower tea/.test(q)){
       const recommended=chooseByPreference(q);
       if(recommended)return "Based on that preference, I'd suggest "+productCardText(recommended)+"\n\nWould you like to see its pack options?";
       return "I'd be happy to help you choose! What kind of tea do you prefer?\n\n• Strong, traditional milk chai\n• A light green tea\n• A colourful floral infusion\n• A gentle evening flower tea";
