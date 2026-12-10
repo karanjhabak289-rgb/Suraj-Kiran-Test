@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create smaller WebP copies of the three approved website images.
+"""Create smaller WebP copies of the next approved Suraj Kiran product images.
 
 Original PNG files are intentionally retained. Website references are changed
 only after each WebP is verified to be smaller than its source.
@@ -9,15 +9,17 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = [
-    ("Logo.png", "Logo.webp", "logo"),
-    ("green tea.png", "green-tea.webp", "photo"),
-    ("leaves.png", "leaves.webp", "photo"),
+    ("Chamomile flower tea.png", "chamomile-flower.webp", "photo"),
+    ("hibiscus flower tea.png", "hibiscus-flower.webp", "photo"),
+    ("Dhaba chai.png", "dhaba-chai.webp", "photo"),
+    ("Dhaba chai 2.png", "dhaba-chai-2.webp", "photo"),
 ]
 TEXT_SUFFIXES = {".html", ".js", ".css"}
 REFERENCE_MAP = {
-    "Logo.png": "Logo.webp",
-    "green tea.png": "green-tea.webp",
-    "leaves.png": "leaves.webp",
+    "Chamomile flower tea.png": "chamomile-flower.webp",
+    "hibiscus flower tea.png": "hibiscus-flower.webp",
+    "Dhaba chai.png": "dhaba-chai.webp",
+    "Dhaba chai 2.png": "dhaba-chai-2.webp",
 }
 
 def format_bytes(value):
@@ -30,19 +32,15 @@ def compress(source_path: Path, output_path: Path, kind: str) -> tuple[int, int]
         image = image.convert("RGBA" if has_alpha else "RGB")
         icc_profile = opened.info.get("icc_profile")
 
-        # Keep the logo lossless when that still produces a smaller file.
-        qualities = [100, 98, 96, 94, 92, 90] if kind == "logo" else [90, 88, 86, 84, 82]
         source_size = source_path.stat().st_size
         best = None
-
-        for quality in qualities:
-            lossless = kind == "logo" and quality == 100
+        for quality in [90, 88, 86, 84, 82]:
             temp_path = output_path.with_suffix(".webp.tmp")
             save_args = {
                 "format": "WEBP",
                 "method": 6,
                 "quality": quality,
-                "lossless": lossless,
+                "lossless": False,
             }
             if icc_profile:
                 save_args["icc_profile"] = icc_profile
@@ -54,8 +52,9 @@ def compress(source_path: Path, output_path: Path, kind: str) -> tuple[int, int]
                 best = (candidate_size, temp_path)
             else:
                 temp_path.unlink(missing_ok=True)
-            if candidate_size < source_size and (kind != "logo" or lossless or quality >= 94):
-                # Prefer a high-fidelity result once it is materially smaller.
+            # Use the highest quality that already achieves a substantial
+            # reduction; this avoids unnecessary visual degradation.
+            if candidate_size < source_size * 0.75:
                 break
 
         if best is None or best[0] >= source_size:
