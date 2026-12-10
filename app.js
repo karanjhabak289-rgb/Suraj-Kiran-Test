@@ -636,7 +636,11 @@ function renderProductDetails() {
 
   document.title = product.name + " | Suraj Kiran Tea";
 
-  const productDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
+  const productFullDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
+  const rawSeoDescription = String(product.shortDescription || product.desc || productFullDescription).replace(/\\s+/g, " ").trim();
+  const productDescription = rawSeoDescription.length > 160
+    ? rawSeoDescription.slice(0, rawSeoDescription.lastIndexOf(" ", 157) > 80 ? rawSeoDescription.lastIndexOf(" ", 157) : 157).replace(/[.,;: -]+$/, "") + "…"
+    : rawSeoDescription;
   const productCanonical = "https://surajkiran.in/product.html?id=" + encodeURIComponent(product.id);
   const productImages = imagesOf(product, defaultGrams(product));
   const productImage = productImages[0] || "Logo-v2.webp";
@@ -688,7 +692,7 @@ function renderProductDetails() {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
-    description: productDescription,
+    description: productFullDescription,
     image: absoluteProductImages,
     url: productCanonical,
     mainEntityOfPage: productCanonical,
