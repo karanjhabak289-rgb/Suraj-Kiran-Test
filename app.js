@@ -57,7 +57,7 @@ let PRODUCTS = [
     price: 340,
     unit: "200g",
     grams: 200,
-    images: ["green-tea.webp"],
+    images: ["green-tea-v2.webp"],
     desc: "A clean, refreshing tea for a lighter everyday cup.",
     description:
       "Enjoy a lighter tea moment with Suraj Kiran Green Tea. Prepared as a gentle infusion, green tea offers a refreshing alternative to traditional milk chai. Its simple, straightforward character makes it suitable for a quiet morning, an afternoon pause, or any time you prefer a cup without milk. Brew with hot water and adjust the strength to your personal preference.",
@@ -108,7 +108,7 @@ let PRODUCTS = [
     price: 399,
     unit: "100g",
     grams: 100,
-    images: ["chamomile-flower.webp"],
+    images: ["chamomile-flower-v2.webp"],
     desc: "A gentle floral tea suited to calm, quiet moments.",
     description:
       "Make room for a peaceful tea moment with Suraj Kiran Chamomile Flower. Chamomile is appreciated for its gentle floral aroma and delicate infusion. Enjoy it without milk to experience its naturally soft botanical character. It is a lovely choice for a quiet evening, a reading break, or whenever you want to enjoy a simple floral beverage.",
@@ -638,7 +638,7 @@ function renderProductDetails() {
 
   const productDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
   const productCanonical = "https://surajkiran.in/product.html?id=" + encodeURIComponent(product.id);
-  const productImage = imagesOf(product, defaultGrams(product))[0] || "Logo.webp";
+  const productImage = imagesOf(product, defaultGrams(product))[0] || "Logo-v2.webp";
   const absoluteProductImage = new URL(productImage, "https://surajkiran.in/").href;
   const productPrice = discountedPriceFor(product, defaultGrams(product));
 
