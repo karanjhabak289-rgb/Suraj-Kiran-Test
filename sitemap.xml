@@ -4,4 +4,10 @@
   <url><loc>https://surajkiran.in/products.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://surajkiran.in/about.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://surajkiran.in/contact.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://surajkiran.in/product.html?id=premium-chai</loc></url>
+  <url><loc>https://surajkiran.in/product.html?id=dhaba-chai</loc></url>
+  <url><loc>https://surajkiran.in/product.html?id=green-tea</loc></url>
+  <url><loc>https://surajkiran.in/product.html?id=butterfly-pea</loc></url>
+  <url><loc>https://surajkiran.in/product.html?id=hibiscus-flower</loc></url>
+  <url><loc>https://surajkiran.in/product.html?id=chamomile-flower</loc></url>
 </urlset>
