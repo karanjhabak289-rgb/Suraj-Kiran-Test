@@ -5,6 +5,7 @@ Original PNG files are intentionally retained. Website references are changed
 only after each WebP is verified to be smaller than its source.
 """
 from pathlib import Path
+import re
 from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,6 +84,20 @@ def update_references():
             if count:
                 replaced_counts[old] += count
                 updated = updated.replace(old, new)
+
+        # Make retries safe when the source references already point to WebP.
+        for old, new in REFERENCE_MAP.items():
+            if old not in original and new in original:
+                replaced_counts[old] += 1
+
+        # Refresh the browser cache key whenever app.js content changes.
+        if path.suffix.lower() == ".html" and "app.js?v=" in updated:
+            updated = re.sub(
+                r"app\\.js\\?v=(\\d+)",
+                lambda match: "app.js?v=" + str(int(match.group(1)) + 1),
+                updated,
+            )
+
         if updated != original:
             path.write_text(updated, encoding="utf-8")
             changed_files.append(str(path.relative_to(ROOT)))
