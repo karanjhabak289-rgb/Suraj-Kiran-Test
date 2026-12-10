@@ -95,7 +95,7 @@
   function chooseByPreference(q){
     const ps=getProducts().filter(p=>p.inStock!==false);
     if(/strong|kadak|milk|doodh|regular|daily|ctc|masala/.test(q)) return ps.find(p=>p.id==="premium-chai");
-    if(/blue|colour|color|flower|floral|lemon|purple/.test(q)) return ps.find(p=>p.id==="butterfly-pea");
+    if(/blue|colour|color|floral|lemon|purple/.test(q)) return ps.find(p=>p.id==="butterfly-pea");
     if(/light|lighter|green|refresh/.test(q)) return ps.find(p=>p.id==="green-tea");
     if(/evening|calm|gentle|herbal/.test(q)) return ps.find(p=>p.id==="chamomile-flower");
     if(/tart|tangy|red|sour/.test(q)) return ps.find(p=>p.id==="hibiscus-flower");
