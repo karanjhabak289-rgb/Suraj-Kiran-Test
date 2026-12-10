@@ -57,7 +57,7 @@ let PRODUCTS = [
     price: 340,
     unit: "200g",
     grams: 200,
-    images: ["green tea.png"],
+    images: ["green-tea.webp"],
     desc: "A clean, refreshing tea for a lighter everyday cup.",
     description:
       "Enjoy a lighter tea moment with Suraj Kiran Green Tea. Prepared as a gentle infusion, green tea offers a refreshing alternative to traditional milk chai. Its simple, straightforward character makes it suitable for a quiet morning, an afternoon pause, or any time you prefer a cup without milk. Brew with hot water and adjust the strength to your personal preference.",
@@ -638,7 +638,7 @@ function renderProductDetails() {
 
   const productDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
   const productCanonical = "https://surajkiran.in/product.html?id=" + encodeURIComponent(product.id);
-  const productImage = imagesOf(product, defaultGrams(product))[0] || "Logo.png";
+  const productImage = imagesOf(product, defaultGrams(product))[0] || "Logo.webp";
   const absoluteProductImage = new URL(productImage, "https://surajkiran.in/").href;
   const productPrice = discountedPriceFor(product, defaultGrams(product));
 
