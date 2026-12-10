@@ -638,8 +638,10 @@ function renderProductDetails() {
 
   const productDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
   const productCanonical = "https://surajkiran.in/product.html?id=" + encodeURIComponent(product.id);
-  const productImage = imagesOf(product, defaultGrams(product))[0] || "Logo-v2.webp";
+  const productImages = imagesOf(product, defaultGrams(product));
+  const productImage = productImages[0] || "Logo-v2.webp";
   const absoluteProductImage = new URL(productImage, "https://surajkiran.in/").href;
+  const absoluteProductImages = productImages.map(image => new URL(image, "https://surajkiran.in/").href);
   const productPrice = discountedPriceFor(product, defaultGrams(product));
 
   function setSeoMeta(name, content, property = false) {
@@ -661,6 +663,12 @@ function renderProductDetails() {
   setSeoMeta("og:description", productDescription, true);
   setSeoMeta("og:url", productCanonical, true);
   setSeoMeta("og:image", absoluteProductImage, true);
+  setSeoMeta("og:image:alt", product.name + " from Suraj Kiran Tea", true);
+  setSeoMeta("twitter:card", "summary_large_image");
+  setSeoMeta("twitter:title", product.name + " | Suraj Kiran Tea");
+  setSeoMeta("twitter:description", productDescription);
+  setSeoMeta("twitter:image", absoluteProductImage);
+  setSeoMeta("twitter:image:alt", product.name + " from Suraj Kiran Tea");
   let canonicalLink = document.head.querySelector('link[rel="canonical"]');
   if (!canonicalLink) {
     canonicalLink = document.createElement("link");
@@ -681,7 +689,9 @@ function renderProductDetails() {
     "@type": "Product",
     name: product.name,
     description: productDescription,
-    image: [absoluteProductImage],
+    image: absoluteProductImages,
+    url: productCanonical,
+    mainEntityOfPage: productCanonical,
     category: product.category,
     brand: { "@type": "Brand", name: "Suraj Kiran Tea" },
     offers: {
