@@ -93,7 +93,7 @@ def update_references():
         # Refresh the browser cache key whenever app.js content changes.
         if path.suffix.lower() == ".html" and "app.js?v=" in updated:
             updated = re.sub(
-                r"app\\.js\\?v=(\\d+)",
+                r"app\.js\?v=(\d+)",
                 lambda match: "app.js?v=" + str(int(match.group(1)) + 1),
                 updated,
             )
