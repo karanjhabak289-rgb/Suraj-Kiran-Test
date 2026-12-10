@@ -38,8 +38,8 @@ let PRODUCTS = [
     inStock: false,
     sizes: [250, 500, 1000],
     images: [
-      "Dhaba chai.png",
-      "Dhaba chai 2.png"
+      "dhaba-chai.webp",
+      "dhaba-chai-2.webp"
     ],
     desc: "A comforting, full-bodied chai inspired by classic roadside tea.",
     description:
@@ -91,7 +91,7 @@ let PRODUCTS = [
     price: 399,
     unit: "100g",
     grams: 100,
-    images: ["hibiscus flower tea.png"],
+    images: ["hibiscus-flower.webp"],
     desc: "A vibrant floral infusion with a refreshing character.",
     description:
       "Suraj Kiran Hibiscus Flower Tea brings colour and a distinctive floral experience to your cup. Hibiscus is known for creating a deep reddish infusion with a pleasantly tart character. It can be enjoyed warm on a quiet day or chilled as a refreshing drink. Adjust the brewing time and sweetness to suit your taste.",
@@ -108,7 +108,7 @@ let PRODUCTS = [
     price: 399,
     unit: "100g",
     grams: 100,
-    images: ["Chamomile flower tea.png"],
+    images: ["chamomile-flower.webp"],
     desc: "A gentle floral tea suited to calm, quiet moments.",
     description:
       "Make room for a peaceful tea moment with Suraj Kiran Chamomile Flower. Chamomile is appreciated for its gentle floral aroma and delicate infusion. Enjoy it without milk to experience its naturally soft botanical character. It is a lovely choice for a quiet evening, a reading break, or whenever you want to enjoy a simple floral beverage.",
