@@ -1,7 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
-Disallow: /cart.html
-Disallow: /customer-orders.html
 
 Sitemap: https://surajkiran.in/sitemap.xml
