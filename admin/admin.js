@@ -826,16 +826,36 @@
     resetProductForm(); el("productForm").hidden=true; el("openNewProduct").hidden=false; productMessage("Product is live on the website.",true);
     await loadDashboard();
   });
+  async function loadAdjustmentPackSizes() {
+    const productId=el("stockProduct").value;
+    const product=productsCache.find(p=>p.id===productId);
+    const wrap=el("stockPackWrap"), select=el("stockPack");
+    select.innerHTML='<option value="">Select pack size</option>';
+    if(!product){wrap.hidden=true;return;}
+    if(product.slug==="premium-chai"){wrap.hidden=true;return;}
+    wrap.hidden=false;
+    const {data,error}=await db.from("product_size_stock").select("pack_grams,stock_quantity").eq("product_id",productId).order("pack_grams");
+    if(error){el("stockMessage").textContent="Could not load pack sizes: "+error.message;return;}
+    select.innerHTML='<option value="">Select pack size</option>'+(data||[]).map(x=>'<option value="'+x.pack_grams+'">'+x.pack_grams+' g (Current: '+x.stock_quantity+')</option>').join("");
+  }
+  el("stockProduct").addEventListener("change",loadAdjustmentPackSizes);
   el("stockForm").addEventListener("submit", async event => {
     event.preventDefault();
     const productId=el("stockProduct").value, change=Number(el("stockChange").value), reason=el("stockReason").value.trim();
+    const product=productsCache.find(p=>p.id===productId);
+    const packGrams=Number(el("stockPack").value);
     if(!productId||!Number.isInteger(change)||change===0||!reason){el("stockMessage").textContent="Select a product, enter a non-zero whole quantity and reason.";return;}
+    if(product?.slug!=="premium-chai"&&(!Number.isInteger(packGrams)||packGrams<1)){el("stockMessage").textContent="Select a pack size.";return;}
     const button=el("stockSaveButton");button.disabled=true;el("stockMessage").textContent="Saving adjustment…";
-    const {data,error}=await db.rpc("adjust_product_stock",{p_product_id:productId,p_quantity_change:change,p_reason:reason});
+    const args=product?.slug==="premium-chai"
+      ? {p_product_id:productId,p_quantity_change:change,p_reason:reason}
+      : {p_product_id:productId,p_pack_grams:packGrams,p_quantity_change:change,p_reason:reason};
+    const {data,error}=await db.rpc("adjust_product_stock",args);
     button.disabled=false;
     if(error){el("stockMessage").textContent="Not saved: "+error.message;return;}
-    el("stockForm").reset();el("stockMessage").textContent="Stock updated. New balance: "+data;
-    await loadDashboard();
+    el("stockChange").value="";el("stockReason").value="";
+    el("stockMessage").textContent="Stock updated. New "+(product?.slug==="premium-chai"?"250g base-unit":"pack")+" balance: "+data;
+    await loadDashboard();await loadAdjustmentPackSizes();
   });
   db.auth.getSession().then(({data,error})=>{
     if(error){signedOut("Please sign in again.");return;}
