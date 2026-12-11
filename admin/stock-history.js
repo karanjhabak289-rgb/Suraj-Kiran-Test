@@ -18,7 +18,7 @@
   const moneyInt=v=>(Number(v)||0).toLocaleString("en-IN");
   let orderItems=[];
   function skuPackGrams(value){
-    const match=String(value||"").trim().match(/-(\\d+)(G|KG)$/i);
+    const match=String(value||"").trim().match(/-(\d+)(G|KG)$/i);
     if(!match)return 0;
     return Number(match[1])*(match[2].toUpperCase()==="KG"?1000:1);
   }
@@ -26,7 +26,7 @@
     let recorded=String(m.sku||"").trim();
     let grams=Number(m.pack_grams||0)||skuPackGrams(recorded);
     if(!recorded||!grams){
-      const match=String(m.reason||"").match(/Order\\s+([0-9a-f-]{36})/i);
+      const match=String(m.reason||"").match(/Order\s+([0-9a-f-]{36})/i);
       if(match){
         const orderId=match[1].toLowerCase(),change=Math.abs(Number(m.quantity_change)||0);
         const candidates=orderItems.filter(item=>String(item.order_id).toLowerCase()===orderId&&item.product_id===m.product_id&&item.sku);
