@@ -596,6 +596,16 @@ function card(product) {
   `;
 }
 
+function productDisplayOrder(products) {
+  const priority = product => {
+    const identity = (String(product.id || "") + " " + String(product.name || "")).toLowerCase();
+    if (identity.includes("premium")) return 0;
+    if (identity.includes("butterfly") || identity.includes("blue-pea") || identity.includes("blue pea")) return 1;
+    return 2;
+  };
+  return [...products].sort((a, b) => priority(a) - priority(b));
+}
+
 function renderProducts() {
   const featured = document.getElementById("featuredProducts");
 
@@ -610,7 +620,7 @@ function renderProducts() {
   const all = document.getElementById("allProducts");
 
   if (all) {
-    all.innerHTML = PRODUCTS.map(card).join("");
+    all.innerHTML = productDisplayOrder(PRODUCTS).map(card).join("");
   }
 
   const search = document.getElementById("productSearch");
@@ -619,11 +629,11 @@ function renderProducts() {
     search.addEventListener("input", function () {
       const query = search.value.trim().toLowerCase();
 
-      const results = PRODUCTS.filter(product =>
+      const results = productDisplayOrder(PRODUCTS.filter(product =>
         product.name.toLowerCase().includes(query) ||
         product.category.toLowerCase().includes(query) ||
         product.desc.toLowerCase().includes(query)
-      );
+      ));
 
       all.innerHTML = results.length
         ? results.map(card).join("")
