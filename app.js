@@ -654,7 +654,8 @@ function renderProductDetails() {
     return;
   }
 
-  const seoCopy = PRODUCT_SEO_COPY[product.id] || {};\n  document.title = seoCopy.title || (product.name + " | Suraj Kiran Tea");
+  const seoCopy = PRODUCT_SEO_COPY[product.id] || {};
+  document.title = seoCopy.title || (product.name + " | Suraj Kiran Tea");
 
   const productFullDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
   const rawSeoDescription = String(seoCopy.description || product.shortDescription || product.desc || productFullDescription).replace(/\s+/g, " ").trim();
