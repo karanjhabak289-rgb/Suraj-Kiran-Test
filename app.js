@@ -337,7 +337,7 @@ function displayPrice(product) {
 }
 
 function productUrl(product) {
-  return "product.html?id=" + encodeURIComponent(product.id);
+  return "products/" + encodeURIComponent(product.id) + ".html";
 }
 
 /* SHOPPING BAG */
@@ -649,7 +649,8 @@ function renderProductDetails() {
   if (!container) return;
 
   const params = new URLSearchParams(window.location.search);
-  const product = getProduct(params.get("id"));
+  const productId = document.body.dataset.productId || params.get("id");
+  const product = getProduct(productId);
 
   if (!product) {
     container.innerHTML = `
@@ -672,7 +673,7 @@ function renderProductDetails() {
   const productDescription = rawSeoDescription.length > 160
     ? rawSeoDescription.slice(0, rawSeoDescription.lastIndexOf(" ", 157) > 80 ? rawSeoDescription.lastIndexOf(" ", 157) : 157).replace(/[.,;: -]+$/, "") + "…"
     : rawSeoDescription;
-  const productCanonical = "https://surajkiran.in/product.html?id=" + encodeURIComponent(product.id);
+  const productCanonical = new URL(productUrl(product), "https://surajkiran.in/").href;
   const productImages = imagesOf(product, defaultGrams(product));
   const productImage = productImages[0] || "Logo-v2.webp";
   const absoluteProductImage = new URL(productImage, "https://surajkiran.in/").href;
@@ -691,7 +692,7 @@ function renderProductDetails() {
   }
 
   setSeoMeta("description", productDescription);
-  setSeoMeta("robots", "index,follow,max-image-preview:large");
+  setSeoMeta("robots", window.location.pathname === "/product.html" ? "noindex,follow" : "index,follow,max-image-preview:large");
   setSeoMeta("og:type", "product", true);
   setSeoMeta("og:site_name", "Suraj Kiran Tea", true);
   setSeoMeta("og:title", document.title, true);
