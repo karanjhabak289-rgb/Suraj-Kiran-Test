@@ -21,7 +21,7 @@
     let recorded=String(m.sku||"").trim();
     let grams=Number(m.pack_grams||0);
     if(!recorded||!Number.isInteger(grams)||grams<=0){
-      const match=String(m.reason||"").match(/Order\\s+([0-9a-f-]{36})/i);
+      const match=String(m.reason||"").match(/Order\s+([0-9a-f-]{36})/i);
       if(match){
         const orderId=match[1].toLowerCase(),candidates=orderItems.filter(item=>String(item.order_id).toLowerCase()===orderId&&item.product_id===m.product_id&&item.sku&&Number(item.pack_grams)>0);
         const change=Math.abs(Number(m.quantity_change)||0);
