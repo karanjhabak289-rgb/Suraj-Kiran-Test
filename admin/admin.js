@@ -177,7 +177,7 @@
     const sizeImages=product.size_images&&typeof product.size_images==="object"?product.size_images:{};
     manager.hidden=false;
     const primaryUrl=general[0]||product.image_url||"";
-    const renderCards=(items)=>items.map(item=>'<article class="image-manager-card"><img src="'+esc(adminPreviewUrl(item.url))+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+(item.url===primaryUrl?' · <strong>Primary</strong>':'')+'</span><div class="image-manager-actions">'+(item.url===primaryUrl?'':'<button type="button" class="secondary image-primary-button" data-primary-image="'+esc(item.url)+'">Make primary</button>')+'<button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></div></article>').join("");
+    const renderCards=(items)=>items.map(item=>'<article class="image-manager-card"><img src="'+esc(adminPreviewUrl(item.url))+'" alt="'+esc(item.label)+' image"><div class="image-manager-meta"><span>'+esc(item.label)+(item.url===primaryUrl?' · <strong>Primary</strong>':'')+'</span><div class="image-manager-actions">'+(item.url===primaryUrl?'':'<button type="button" class="secondary image-primary-button" data-primary-image="'+esc(item.url)+'">Make primary</button>')+'<button type="button" class="secondary" data-move-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+' data-image-direction="-1" '+(item.index===0?'disabled':'')+'>Move earlier</button><button type="button" class="secondary" data-move-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+' data-image-direction="1" '+(item.index===items.length-1?'disabled':'')+'>Move later</button><button type="button" class="secondary image-remove-button" data-remove-image-type="'+item.type+'" data-image-index="'+item.index+'" '+(item.grams?'data-image-grams="'+esc(item.grams)+'"':'')+'>Remove</button></div></div></article>').join("");
     const sections=[];
     if(general.length){
       const items=general.map((url,index)=>({url,type:"gallery",index,label:"General gallery"}));
@@ -204,6 +204,24 @@
     return refs;
   }
   el("productImageManager").addEventListener("click",async event=>{
+    const moveButton=event.target.closest("[data-move-image-type]");
+    if(moveButton){
+      const product=productsCache.find(item=>String(item.id)===String(el("productId").value));
+      if(!product)return;
+      const type=moveButton.dataset.moveImageType,index=Number(moveButton.dataset.imageIndex),direction=Number(moveButton.dataset.imageDirection),grams=moveButton.dataset.imageGrams;
+      const nextImages=imageList(product.images);
+      const nextSizeImages={...(product.size_images&&typeof product.size_images==="object"?product.size_images:{})};
+      const target=type==="gallery"?nextImages:(type==="size"&&grams?imageList(nextSizeImages[grams]):null);
+      if(!target||!Number.isInteger(index)||index<0||index>=target.length)return;
+      const nextIndex=index+direction;if(nextIndex<0||nextIndex>=target.length)return;
+      [target[index],target[nextIndex]]=[target[nextIndex],target[index]];
+      const updates=type==="gallery"?{images:nextImages,image_url:nextImages[0]||null}:{size_images:nextSizeImages};
+      moveButton.disabled=true;productMessage("Updating image slide order…");
+      const {error}=await db.from("products").update(updates).eq("id",product.id);
+      if(error){moveButton.disabled=false;productMessage("Image order was not changed: "+error.message);return;}
+      if(type==="gallery"){product.images=nextImages;product.image_url=nextImages[0]||null;}else product.size_images=nextSizeImages;
+      renderImageManager(product);productMessage("Image slide order updated.",true);return;
+    }
     const primaryButton=event.target.closest("[data-primary-image]");
     if(primaryButton){
       const product=productsCache.find(item=>String(item.id)===String(el("productId").value));
