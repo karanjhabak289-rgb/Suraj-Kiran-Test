@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     const resendKey = Deno.env.get("RESEND_API_KEY") || "";
     const from = Deno.env.get("ORDER_EMAIL_FROM") || "Suraj Kiran Tea <info@surajkiran.in>";
     if (!url || !serviceKey) return json({ error: "Supabase service is not configured." }, 503);
-    const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    const token = (req.headers.get("x-scheduler-token") || "").trim();
     if (!token) return json({ error: "Not authorised." }, 401);
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -68,7 +68,9 @@ Deno.serve(async (req) => {
       }
 
       const recipient = clean(order.customer_email).toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      const at = recipient.indexOf("@");
+      const validEmail = at > 0 && at === recipient.lastIndexOf("@") && recipient.indexOf(".", at) > at + 1 && !Array.from(recipient).some(ch => ch.charCodeAt(0) <= 32 || ch.charCodeAt(0) === 127);
+      if (!validEmail) {
         results.push({ order_id: order.id, cancelled: true, email: "missing_or_invalid_email" });
         continue;
       }
