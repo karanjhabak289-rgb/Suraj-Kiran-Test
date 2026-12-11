@@ -12,10 +12,10 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL") || "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const resendKey = Deno.env.get("RESEND_API_KEY") || "";
-    const schedulerToken = Deno.env.get("AUTO_CANCEL_SCHEDULER_TOKEN") || "";
     const from = Deno.env.get("ORDER_EMAIL_FROM") || "Suraj Kiran Tea <info@surajkiran.in>";
     if (!url || !serviceKey) return json({ error: "Supabase service is not configured." }, 503);
-    if (!schedulerToken || req.headers.get("authorization") !== "Bearer " + schedulerToken) return json({ error: "Not authorised." }, 401);
+    const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+    if (!token) return json({ error: "Not authorised." }, 401);
     if (!resendKey) console.warn("RESEND_API_KEY is not configured; customer cancellation emails cannot be sent.");
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
