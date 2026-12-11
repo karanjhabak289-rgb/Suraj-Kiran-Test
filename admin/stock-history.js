@@ -17,24 +17,31 @@
   const day=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?"":[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
   const moneyInt=v=>(Number(v)||0).toLocaleString("en-IN");
   let orderItems=[];
+  function skuPackGrams(value){
+    const match=String(value||"").trim().match(/-(\\d+)(G|KG)$/i);
+    if(!match)return 0;
+    return Number(match[1])*(match[2].toUpperCase()==="KG"?1000:1);
+  }
   function movementSku(m,p){
     let recorded=String(m.sku||"").trim();
-    let grams=Number(m.pack_grams||0);
-    if(!recorded||!Number.isInteger(grams)||grams<=0){
-      const match=String(m.reason||"").match(/Order\s+([0-9a-f-]{36})/i);
+    let grams=Number(m.pack_grams||0)||skuPackGrams(recorded);
+    if(!recorded||!grams){
+      const match=String(m.reason||"").match(/Order\\s+([0-9a-f-]{36})/i);
       if(match){
-        const orderId=match[1].toLowerCase(),candidates=orderItems.filter(item=>String(item.order_id).toLowerCase()===orderId&&item.product_id===m.product_id&&item.sku&&Number(item.pack_grams)>0);
-        const change=Math.abs(Number(m.quantity_change)||0);
-        const found=candidates.find(item=>{
-          const sku=String(item.sku).toUpperCase();
-          const stockUnits=sku.startsWith("SK-CTC-PREMIUM")?(Number(item.pack_grams)/250)*Number(item.quantity):Number(item.quantity);
+        const orderId=match[1].toLowerCase(),change=Math.abs(Number(m.quantity_change)||0);
+        const candidates=orderItems.filter(item=>String(item.order_id).toLowerCase()===orderId&&item.product_id===m.product_id&&item.sku);
+        const matches=candidates.filter(item=>{
+          const sku=String(item.sku).toUpperCase(),packGrams=Number(item.pack_grams||0)||skuPackGrams(sku),quantity=Number(item.quantity)||0;
+          if(!packGrams||!quantity)return false;
+          const stockUnits=sku.startsWith("SK-CTC-PREMIUM")?(packGrams/250)*quantity:quantity;
           return stockUnits===change;
         });
-        if(found){recorded=String(found.sku).trim();grams=Number(found.pack_grams);}
+        if(matches.length===1){recorded=String(matches[0].sku).trim();grams=Number(matches[0].pack_grams||0)||skuPackGrams(recorded);}
       }
     }
     if(!recorded)recorded=String(p?.sku||"").trim();
-    if(!recorded||!Number.isInteger(grams)||grams<=0)return recorded||"—";
+    if(!recorded)return "—";
+    if(!grams)return recorded;
     const size=grams%1000===0?(grams/1000)+"KG":grams+"G";
     return recorded.replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"")+"-"+size;
   }
