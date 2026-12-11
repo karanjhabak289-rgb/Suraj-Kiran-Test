@@ -122,6 +122,18 @@ let PRODUCTS = [
 
 window.SURAJ_PRODUCTS = PRODUCTS;
 
+// Product-specific search snippets. Avoid unverified health, origin, certification,
+// or performance claims in search metadata.
+const PRODUCT_SEO_COPY = {
+  "premium-chai": { title: "Premium CTC Chai Online | Suraj Kiran Tea", description: "Shop Suraj Kiran Premium Chai, a full-bodied CTC tea for traditional Indian milk chai. Explore convenient 250g, 500g and 1kg pack sizes." },
+  "dhaba-chai": { title: "Dhaba Style CTC Chai | Suraj Kiran Tea", description: "Enjoy Suraj Kiran Dhaba Chai, a robust CTC tea inspired by classic Indian roadside chai and made for a comforting milk-tea experience." },
+  "green-tea": { title: "Green Tea Online | Suraj Kiran Tea", description: "Explore Suraj Kiran Green Tea, a light and refreshing water-based infusion. A simple alternative when you want a cup without milk." },
+  "butterfly-pea": { title: "Butterfly Pea Flower Tea | Suraj Kiran Tea", description: "Discover Suraj Kiran Butterfly Pea Flower Tea, a naturally blue floral infusion that can turn purple when lemon is added. Enjoy hot or cold." },
+  "hibiscus-flower": { title: "Hibiscus Flower Tea | Suraj Kiran Tea", description: "Try Suraj Kiran Hibiscus Flower Tea, a colourful floral infusion with a distinctive tart character. Enjoy it warm or chilled." },
+  "chamomile-flower": { title: "Chamomile Flower Tea | Suraj Kiran Tea", description: "Explore Suraj Kiran Chamomile Flower Tea, a gentle caffeine-free floral infusion with a delicate aroma, suited to quiet tea moments." }
+};
+
+
 /* LOAD THE LIVE CATALOGUE FROM SUPABASE; KEEP THE BUILT-IN CATALOGUE AS A SAFE FALLBACK. */
 async function loadProductsFromSupabase() {
   const cfg = window.SURAJ_SUPABASE_CONFIG;
@@ -642,10 +654,10 @@ function renderProductDetails() {
     return;
   }
 
-  document.title = product.name + " | Suraj Kiran Tea";
+  const seoCopy = PRODUCT_SEO_COPY[product.id] || {};\n  document.title = seoCopy.title || (product.name + " | Suraj Kiran Tea");
 
   const productFullDescription = product.description || product.desc || "Explore " + product.name + " from Suraj Kiran Tea.";
-  const rawSeoDescription = String(product.shortDescription || product.desc || productFullDescription).replace(/\s+/g, " ").trim();
+  const rawSeoDescription = String(seoCopy.description || product.shortDescription || product.desc || productFullDescription).replace(/\s+/g, " ").trim();
   const productDescription = rawSeoDescription.length > 160
     ? rawSeoDescription.slice(0, rawSeoDescription.lastIndexOf(" ", 157) > 80 ? rawSeoDescription.lastIndexOf(" ", 157) : 157).replace(/[.,;: -]+$/, "") + "…"
     : rawSeoDescription;
@@ -671,13 +683,13 @@ function renderProductDetails() {
   setSeoMeta("robots", "index,follow,max-image-preview:large");
   setSeoMeta("og:type", "product", true);
   setSeoMeta("og:site_name", "Suraj Kiran Tea", true);
-  setSeoMeta("og:title", product.name + " | Suraj Kiran Tea", true);
+  setSeoMeta("og:title", document.title, true);
   setSeoMeta("og:description", productDescription, true);
   setSeoMeta("og:url", productCanonical, true);
   setSeoMeta("og:image", absoluteProductImage, true);
   setSeoMeta("og:image:alt", product.name + " from Suraj Kiran Tea", true);
   setSeoMeta("twitter:card", "summary_large_image");
-  setSeoMeta("twitter:title", product.name + " | Suraj Kiran Tea");
+  setSeoMeta("twitter:title", document.title);
   setSeoMeta("twitter:description", productDescription);
   setSeoMeta("twitter:image", absoluteProductImage);
   setSeoMeta("twitter:image:alt", product.name + " from Suraj Kiran Tea");
@@ -713,7 +725,9 @@ function renderProductDetails() {
       price: productPrice,
       availability: product.inStock === false
         ? "https://schema.org/OutOfStock"
-        : "https://schema.org/InStock"
+        : "https://schema.org/InStock",
+      itemCondition: "https://schema.org/NewCondition",
+      seller: { "@type": "Organization", name: "Suraj Kiran Tea", url: "https://surajkiran.in/" }
     }
   });
 
@@ -818,6 +832,16 @@ function renderProductDetails() {
       const price = Number(pack.value);
 
       document.getElementById("detailPrice").innerHTML = priceMarkup(product, price);
+      const schemaNode = document.getElementById("surajProductSchema");
+      if (schemaNode) {
+        try {
+          const schemaData = JSON.parse(schemaNode.textContent);
+          schemaData.offers.price = discountedPriceFor(product, price);
+          schemaNode.textContent = JSON.stringify(schemaData);
+        } catch (error) {
+          console.warn("Product offer structured data could not be refreshed.", error);
+        }
+      }
 
       const galleryColumn = container.querySelector(".detail-gallery-column");
       if (galleryColumn) {
