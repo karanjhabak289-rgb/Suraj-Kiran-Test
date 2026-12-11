@@ -32,6 +32,13 @@
     style:"currency",currency:"INR",maximumFractionDigits:2
   }).format(Number(v)||0);
   const date = v => v ? new Date(v).toLocaleDateString("en-IN") : "—";
+  function stockMovementSkuDisplay(m, product) {
+    const recorded=String(m.sku||product?.sku||"").trim();
+    const grams=Number(m.pack_grams||0);
+    if(!recorded||!Number.isInteger(grams)||grams<=0)return recorded||"—";
+    const sizeCode=grams%1000===0?(grams/1000)+"KG":grams+"G";
+    return recorded.replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"")+"-"+sizeCode;
+  }
   function orderItemSkuDisplay(item, product) {
     const qty=Math.max(1,Math.floor(Number(item.quantity)||1));
     const grams=Number(item.pack_grams||0);
@@ -297,7 +304,7 @@
     });
     const movementRows=movements.map(m=>{
       const p=productsCache.find(x=>x.id===m.product_id);
-      return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":m.sku||p?.sku||"","Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};
+      return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":stockMovementSkuDisplay(m,p),"Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};
     });
     const wb=XLSX.utils.book_new();
     const summary=XLSX.utils.json_to_sheet(stockRows);
