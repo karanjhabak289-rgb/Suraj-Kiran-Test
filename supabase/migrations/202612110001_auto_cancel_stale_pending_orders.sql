@@ -1,3 +1,6 @@
+CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+CREATE EXTENSION IF NOT EXISTS pg_net;
+
 -- Automatic cancellation for orders left Pending for at least five full days.
 -- Run on TEST first. No historical orders are changed unless they are still Pending at run time.
 -- Existing orders_apply_inventory_transition trigger restores only stock actually deducted.
