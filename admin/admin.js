@@ -299,7 +299,7 @@
         const qty=isPremium?Number(p.stock_quantity)||0:Number(p.size_stock?.[String(grams)]||0);
         const baseSku=String(p.size_skus?.[String(grams)]||p.sku||"—").replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"");
         const sizeSku=baseSku==="—"?"—":baseSku+"-"+(grams%1000===0?(grams/1000)+"KG":grams+"G");
-        stockRows.push('<tr><td><button type="button" class="inventory-product-edit" data-edit-stock-product="'+esc(p.id)+'" title="View photos and edit product">'+esc(p.name)+'</button><span class="stock-help">Edit product & images</span></td><td>'+esc(sizeSku)+'</td><td>'+esc(grams)+' g</td><td><strong>'+qty+'</strong></td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td></tr>');
+        stockRows.push('<tr><td><button type="button" class="inventory-product-edit" data-edit-stock-product="'+esc(p.id)+'" title="View photos and edit product">'+esc(p.name)+'</button></td><td>'+esc(sizeSku)+'</td><td>'+esc(grams)+' g</td><td><strong>'+qty+'</strong></td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td></tr>');
       });
     });
     el("reportStockBody").innerHTML=stockRows.join("")||'<tr><td colspan="5">No products found.</td></tr>';
