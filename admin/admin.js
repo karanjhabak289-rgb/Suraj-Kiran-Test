@@ -83,6 +83,38 @@
     if (productsCache.some(p => p.id === previous)) stockSelect.value = previous;
   }
 
+  async function editProduct(productId) {
+    const product=productsCache.find(p=>String(p.id)===String(productId));
+    if(!product)return;
+    resetProductForm();
+    el("productId").value=product.id;
+    el("productName").value=product.name||"";
+    el("productSlug").value=product.slug||"";
+    el("productSku").value=product.sku||"";
+    el("productCategory").value=product.category||"";
+    el("productWeight").value=product.weight_grams||product.grams||100;
+    el("productPrice").value=product.price??0;
+    el("productPriceBasis").value=product.price_basis_grams||product.weight_grams||100;
+    el("productStock").value=product.stock_quantity??0;
+    el("productStock").readOnly=true;
+    el("productUnit").value=product.unit||"";
+    el("productGrams").value=product.grams||"";
+    el("productSizes").value=Array.isArray(product.sizes)?product.sizes.join(","):"";
+    el("productImages").value=imageList(product.images).join("\n")||(product.image_url||"");
+    el("productShort").value=product.short_description||"";
+    el("productDescription").value=product.description||"";
+    el("productHighlights").value=Array.isArray(product.highlights)?product.highlights.join("\n"):"";
+    el("productInStock").checked=product.in_stock!==false;
+    renderSizePhotoFields(product.size_images||{});
+    renderImageManager(product);
+    el("saveProductButton").textContent="Save product changes";
+    el("productForm").hidden=false;
+    el("openNewProduct").hidden=true;
+    el("productForm").scrollIntoView({behavior:"smooth",block:"start"});
+    el("productName").focus({preventScroll:true});
+    productMessage("Editing "+product.name+". Stock is protected; use Stock adjustment to change quantities.");
+  }
+
   function parsedPackSizes() {
     return [...new Set(el("productSizes").value.split(",").map(v=>Number(v.trim())).filter(v=>Number.isInteger(v)&&v>0))].sort((a,b)=>a-b);
   }
@@ -241,7 +273,18 @@
     el("reportStockTotal").textContent=products.reduce((sum,p)=>sum+(Number(p.stock_quantity)||0),0).toLocaleString("en-IN");
     el("reportZeroCount").textContent=products.filter(p=>(Number(p.stock_quantity)||0)===0).length;
     el("reportMovementCount").textContent=movements.length;
-    el("reportStockBody").innerHTML=products.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.sku||"—")+'</td><td>'+esc(p.grams||p.weight_grams||"—")+' g</td><td><strong>'+esc(p.stock_quantity)+'</strong></td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td></tr>').join("")||'<tr><td colspan="5">No products found.</td></tr>';
+    const stockRows=[];
+    products.forEach(p=>{
+      const isPremium=p.slug==="premium-chai";
+      const packSizes=isPremium?[250]:(Array.isArray(p.sizes)&&p.sizes.length?p.sizes:[Number(p.grams||p.weight_grams||0)].filter(Boolean));
+      packSizes.forEach(grams=>{
+        const qty=isPremium?Number(p.stock_quantity)||0:Number(p.size_stock?.[String(grams)]||0);
+        const baseSku=String(p.size_skus?.[String(grams)]||p.sku||"—").replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"");
+        const sizeSku=baseSku==="—"?"—":baseSku+"-"+(grams%1000===0?(grams/1000)+"KG":grams+"G");
+        stockRows.push('<tr><td><button type="button" class="inventory-product-edit" data-edit-stock-product="'+esc(p.id)+'" title="View photos and edit product">'+esc(p.name)+'</button><span class="stock-help">Edit product & images</span></td><td>'+esc(sizeSku)+'</td><td>'+esc(grams)+' g</td><td><strong>'+qty+'</strong></td><td><span class="pill '+(p.is_active?"good":"off")+'">'+(p.is_active?"Active":"Hidden")+'</span></td></tr>');
+      });
+    });
+    el("reportStockBody").innerHTML=stockRows.join("")||'<tr><td colspan="5">No products found.</td></tr>';
     el("inventoryReportStatus").textContent="Showing "+products.length+" product(s) and "+movements.length+" matching stock movement(s).";
   }
   async function loadInventoryReport() {
@@ -391,7 +434,12 @@
       productsCache = [];
       el("productsError").hidden = false; el("productsError").textContent = products.error.message;
     } else {
-      productsCache = (products.data || []).map(p=>({...p,price_basis_grams:p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100))}));
+      productsCache = (products.data || []).map(p=>({...p,price_basis_grams:p.price_basis_grams??(p.slug==="premium-chai"?1000:(p.weight_grams||100)),size_stock:{}}));
+      const sizeStockResult=await db.from("product_size_stock").select("product_id,pack_grams,stock_quantity");
+      if(!sizeStockResult.error)(sizeStockResult.data||[]).forEach(row=>{
+        const product=productsCache.find(p=>p.id===row.product_id);
+        if(product)product.size_stock[String(row.pack_grams)]=Number(row.stock_quantity)||0;
+      });
       renderProducts();
     }
     let movements = await db.from("stock_movements").select("product_id,quantity_change,reason,created_at,sku,pack_grams").order("created_at",{ascending:false}).limit(5);
@@ -732,6 +780,10 @@
     }
     select.disabled = false;
   });
+  el("reportStockBody").addEventListener("click",event=>{
+    const button=event.target.closest("[data-edit-stock-product]");
+    if(button)void editProduct(button.dataset.editStockProduct);
+  });
   el("openNewProduct").addEventListener("click",()=>{
     resetProductForm(); el("productForm").hidden=false; el("openNewProduct").hidden=true; el("productName").focus();
   });
@@ -740,7 +792,7 @@
   });
   el("productForm").addEventListener("submit", async event => {
     event.preventDefault();
-    const id="";
+    const id=el("productId").value.trim();
     const sizes=el("productSizes").value.split(",").map(v=>v.trim()).filter(Boolean).map(Number);
     let images=el("productImages").value.split("\n").map(v=>v.trim()).filter(Boolean);
     const photoFiles=Array.from(el("productPhotoFiles").files || []);
@@ -804,7 +856,11 @@
     payload.images=images; payload.image_url=images[0]||null;
     productMessage("Saving product…");
     let result;
-    result=await db.from("products").insert({...payload,stock_quantity:0}).select("id").single();
+    if(id){
+      result=await db.from("products").update(payload).eq("id",id).select("id").single();
+    } else {
+      result=await db.from("products").insert({...payload,stock_quantity:0}).select("id").single();
+    }
     button.disabled=false;
     if(result.error){productMessage("Could not save: "+result.error.message);return;}
     if(!id && stock>0){
