@@ -16,6 +16,13 @@
   let products=[],movements=[];
   const day=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?"":[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
   const moneyInt=v=>(Number(v)||0).toLocaleString("en-IN");
+  function movementSku(m,p){
+    const recorded=String(m.sku||p?.sku||"").trim();
+    const grams=Number(m.pack_grams||0);
+    if(!recorded||!Number.isInteger(grams)||grams<=0)return recorded||"—";
+    const size=grams%1000===0?(grams/1000)+"KG":grams+"G";
+    return recorded.replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"")+"-"+size;
+  }
   function signedOut(t=""){login.hidden=false;app.hidden=true;msg.textContent=t;}
   async function verify(session,justSignedIn=false){
     if(!session?.user){signedOut();return;}
@@ -57,7 +64,7 @@
     $("zeroCount").textContent=visible.filter(p=>(Number(p.stock_quantity)||0)===0).length;
     $("historyBody").innerHTML=selected.length?selected.map(m=>{
       const p=products.find(x=>x.id===m.product_id),n=Number(m.quantity_change)||0;
-      return '<tr><td>'+esc(new Date(m.created_at).toLocaleString("en-IN"))+'</td><td>'+esc(p?.name||"Unknown product")+'</td><td>'+esc(m.sku||p?.sku||"—")+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason||"")+'</td></tr>';
+      return '<tr><td>'+esc(new Date(m.created_at).toLocaleString("en-IN"))+'</td><td>'+esc(p?.name||"Unknown product")+'</td><td>'+esc(movementSku(m,p))+'</td><td class="'+(n>0?"movement-positive":"movement-negative")+'">'+(n>0?"+":"")+n+'</td><td>'+esc(m.reason||"")+'</td></tr>';
     }).join(""):'<tr><td colspan="5">No stock movements match these filters.</td></tr>';
     $("status").textContent="Showing "+selected.length+" matching movement record(s) from "+movements.length+" total records.";
   }
@@ -73,7 +80,7 @@
       const opening=from?current-netSinceFrom:"";
       return {"Product":p.name,"SKU":p.sku||"","Pack weight (g)":p.grams||p.weight_grams||"","Opening stock (derived units)":opening,"Period stock in":t.in,"Period stock out":t.out,"Net movement":t.net,"Closing stock (derived units)":from?opening+t.net:"","Current stock":current,"Visibility":p.is_active?"Active":"Hidden","Website in-stock":p.in_stock===false?"No":"Yes"};
     });
-    const movementRows=selected.map(m=>{const p=products.find(x=>x.id===m.product_id);return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":m.sku||p?.sku||"","Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};});
+    const movementRows=selected.map(m=>{const p=products.find(x=>x.id===m.product_id);return {"Date & time":new Date(m.created_at).toLocaleString("en-IN"),"Product":p?.name||"Unknown product","SKU":movementSku(m,p),"Quantity change":Number(m.quantity_change)||0,"Reason":m.reason||""};});
     const dailyMap=new Map();
     selected.forEach(m=>{const d=day(m.created_at),p=products.find(x=>x.id===m.product_id),key=d+"|"+(p?.name||"Unknown product");const t=dailyMap.get(key)||{"Date":d,"Product":p?.name||"Unknown product","Stock in":0,"Stock out":0,"Net":0};const n=Number(m.quantity_change)||0;if(n>0)t["Stock in"]+=n;if(n<0)t["Stock out"]+=Math.abs(n);t.Net+=n;dailyMap.set(key,t);});
     const wb=XLSX.utils.book_new();
