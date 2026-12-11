@@ -1,19 +1,19 @@
 # Automatic cancellation of stale Pending orders
 
-This feature cancels only orders whose status is exactly `Pending` and whose `created_at` is at least 5 x 24 hours old. It checks every 15 minutes. Orders moved to Processing, Dispatched, Delivered, Returned, or already Cancelled are not selected.
+This feature automatically cancels only orders whose status is exactly `Pending` and whose `created_at` is at least five full days old. It runs every 15 minutes. Orders moved to Processing, Dispatched, Delivered, Returned, or already Cancelled are not auto-cancelled.
 
-When an order is cancelled, the existing `orders_apply_inventory_transition` trigger restores stock recorded in the order-item stock ledger. The Edge Function sends a cancellation email through the existing Resend account and records the event as `auto_cancel_after_5_days`.
+When an order is cancelled, the existing `orders_apply_inventory_transition` trigger restores only stock recorded as deducted in the order-item stock ledger. The Edge Function emails the customer through the existing Resend integration. A unique event record prevents duplicate cancellation emails; if delivery fails, the next scheduler run retries the email.
 
-## Required setup on the TEST Supabase project
+## TEST Supabase setup
 
 1. Deploy `supabase/functions/auto-cancel-pending-orders`.
-2. Ensure Edge Function secrets already include `RESEND_API_KEY` and `ORDER_EMAIL_FROM`.
-3. In Supabase SQL Editor, add the project URL and service-role key to Vault (never put the service-role key in browser code):
-   ```sql
-   select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co', 'supabase_url');
-   select vault.create_secret('YOUR_SERVICE_ROLE_KEY', 'service_role_key');
-   ```
-4. Review and run `202612110001_auto_cancel_stale_pending_orders.sql` on the TEST project only. It enables pg_cron/pg_net and schedules the Edge Function every 15 minutes.
-5. Test with a disposable Pending order whose `created_at` is older than 5 days. Confirm status becomes Cancelled, reserved stock is restored once, and the customer email is received.
+2. Ensure the project Edge Function secrets include `RESEND_API_KEY` and `ORDER_EMAIL_FROM`. These are the same mail settings used by the existing order notification function.
+3. Run `202612110001_auto_cancel_stale_pending_orders.sql` on the TEST project only. It:
+   - Enables `pg_cron` and `pg_net`.
+   - Creates a private scheduler-token verifier.
+   - Stores the project URL and a random scheduler token in Supabase Vault.
+   - Schedules the Edge Function every 15 minutes.
+4. Verify the job in `cron.job` and inspect invocation results in `net._http_response`.
+5. Test with a disposable Pending order older than five days, confirming status changes to Cancelled, stock is restored once, and the cancellation email arrives.
 
-Do not run this migration on production until the test succeeds and production deployment is explicitly approved.
+The scheduler token is distinct from the service-role key and is never placed in browser code. Do not apply this migration to production until the test succeeds and production is explicitly approved.
