@@ -128,13 +128,20 @@ async function loadProductsFromSupabase() {
   if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) return;
   try {
     const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+    const { data: packStockRows, error: packStockError } = await db.from("product_size_stock").select("product_id,pack_grams,stock_quantity");
+    const sizeStockByProduct = new Map();
+    if (!packStockError) (packStockRows || []).forEach(item => {
+      const current=sizeStockByProduct.get(item.product_id)||{};
+      current[String(Number(item.pack_grams))]=Number(item.stock_quantity)||0;
+      sizeStockByProduct.set(item.product_id,current);
+    });
     let { data, error } = await db.from("products")
-      .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
+      .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,weight_grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
       .eq("is_active", true)
       .order("name", { ascending: true });
     if (error && /price_basis_grams/i.test(error.message || "")) {
       ({ data, error } = await db.from("products")
-        .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
+        .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,weight_grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
         .eq("is_active", true)
         .order("name", { ascending: true }));
     }
@@ -147,7 +154,7 @@ async function loadProductsFromSupabase() {
       category: row.category || "",
       price: Number(row.price),
       priceBasisGrams: Number(row.price_basis_grams || (row.slug==="premium-chai"?1000:(row.grams||row.weight_grams||100))),
-      sizes: Array.isArray(row.sizes) && row.sizes.length ? row.sizes.map(Number) : undefined,
+      sizes: [...new Set([...(Array.isArray(row.sizes)?row.sizes.map(Number):[]),...Object.keys(sizeStockByProduct.get(row.id)||{}).map(Number)].filter(value=>Number.isInteger(value)&&value>0))].sort((a,b)=>a-b).length ? [...new Set([...(Array.isArray(row.sizes)?row.sizes.map(Number):[]),...Object.keys(sizeStockByProduct.get(row.id)||{}).map(Number)].filter(value=>Number.isInteger(value)&&value>0))].sort((a,b)=>a-b) : undefined,
       unit: row.unit || undefined,
       grams: row.grams ? Number(row.grams) : Number(row.weight_grams),
       images: Array.isArray(row.images) ? row.images : (row.image_url ? [row.image_url] : []),
@@ -156,7 +163,7 @@ async function loadProductsFromSupabase() {
       desc: row.short_description || row.description || "",
       description: row.description || "",
       highlights: Array.isArray(row.highlights) ? row.highlights : [],
-      inStock: row.in_stock !== false && Number(row.stock_quantity || 0) > 0
+      inStock: row.in_stock !== false && (Object.keys(sizeStockByProduct.get(row.id)||{}).length ? Object.values(sizeStockByProduct.get(row.id)).some(quantity=>Number(quantity)>0) : Number(row.stock_quantity||0)>0)
     }));
     window.SURAJ_PRODUCTS = PRODUCTS;
   } catch (error) {
@@ -225,10 +232,10 @@ function imagesOf(product, grams) {
   const sizeSpecific = product.sizeImages?.[String(Number(grams))];
 
   if (Array.isArray(sizeSpecific) && sizeSpecific.length) {
-    return uniqueImages([primary, ...sizeSpecific, ...general]);
+    return uniqueImages([...sizeSpecific, ...general]);
   }
   if (typeof sizeSpecific === "string" && sizeSpecific) {
-    return uniqueImages([primary, sizeSpecific, ...general]);
+    return uniqueImages([sizeSpecific, ...general]);
   }
 
   if (product.id === "premium-chai") {
