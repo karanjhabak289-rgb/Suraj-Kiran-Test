@@ -84,11 +84,19 @@ Deno.serve(async (req) => {
       }
 
       const html = "<div style='margin:0;background:#fcf9f0;padding:28px 12px;font-family:Arial,sans-serif;color:#1c2420'><div style='max-width:600px;margin:auto;background:#fff;border:1px solid #e5e0d1;padding:28px'><p style='color:#2f6b4f;font-weight:bold;letter-spacing:2px'>SURAJ KIRAN TEA</p><h1 style='color:#123b2a'>Your order has been cancelled</h1><p>Namaste " + esc(order.customer_name) + ",</p><p>Your order remained in Pending status for more than 5 days, so it has been automatically cancelled. We are sorry for the inconvenience.</p><p><strong>Order ID:</strong> " + esc(order.id) + "<br><strong>Order total:</strong> " + money(order.total_amount) + "</p><p>If you still wish to purchase these products, please place a new order on our website.</p><p>Warm regards,<br>Suraj Kiran Tea Team</p></div></div>";
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [recipient], subject: "Order automatically cancelled · Suraj Kiran Tea", html })
-      });
+      let response: Response;
+      try {
+        response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + resendKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ from, to: [recipient], subject: "Order automatically cancelled · Suraj Kiran Tea", html })
+        });
+      } catch (sendError) {
+        await admin.from("order_notification_events").delete().eq("order_id", order.id).eq("event_key", EVENT_KEY);
+        console.error("Auto-cancel email request failed", order.id, sendError);
+        results.push({ order_id: order.id, cancelled: true, email: "failed_retry_scheduled" });
+        continue;
+      }
       if (!response.ok) {
         await admin.from("order_notification_events").delete().eq("order_id", order.id).eq("event_key", EVENT_KEY);
         console.error("Auto-cancel email failed", order.id, response.status, (await response.text()).slice(0, 300));
