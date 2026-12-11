@@ -16,9 +16,24 @@
   let products=[],movements=[];
   const day=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?"":[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
   const moneyInt=v=>(Number(v)||0).toLocaleString("en-IN");
+  let orderItems=[];
   function movementSku(m,p){
-    const recorded=String(m.sku||p?.sku||"").trim();
-    const grams=Number(m.pack_grams||0);
+    let recorded=String(m.sku||"").trim();
+    let grams=Number(m.pack_grams||0);
+    if(!recorded||!Number.isInteger(grams)||grams<=0){
+      const match=String(m.reason||"").match(/Order\\s+([0-9a-f-]{36})/i);
+      if(match){
+        const orderId=match[1].toLowerCase(),candidates=orderItems.filter(item=>String(item.order_id).toLowerCase()===orderId&&item.product_id===m.product_id&&item.sku&&Number(item.pack_grams)>0);
+        const change=Math.abs(Number(m.quantity_change)||0);
+        const found=candidates.find(item=>{
+          const sku=String(item.sku).toUpperCase();
+          const stockUnits=sku.startsWith("SK-CTC-PREMIUM")?(Number(item.pack_grams)/250)*Number(item.quantity):Number(item.quantity);
+          return stockUnits===change;
+        });
+        if(found){recorded=String(found.sku).trim();grams=Number(found.pack_grams);}
+      }
+    }
+    if(!recorded)recorded=String(p?.sku||"").trim();
     if(!recorded||!Number.isInteger(grams)||grams<=0)return recorded||"—";
     const size=grams%1000===0?(grams/1000)+"KG":grams+"G";
     return recorded.replace(/-(?:[0-9]+G|[0-9]+KG)$/i,"")+"-"+size;
@@ -40,9 +55,10 @@
   async function load(){
     $("status").textContent="Loading complete stock movement history…";
     try{
-      [products,movements]=await Promise.all([
+      [products,movements,orderItems]=await Promise.all([
         db.from("products").select("id,name,sku,grams,weight_grams,stock_quantity,is_active,in_stock").order("name",{ascending:true}).then(r=>{if(r.error)throw r.error;return r.data||[];}),
-        fetchAll("stock_movements","product_id,quantity_change,reason,created_at,sku,pack_grams","created_at").catch(async error=>{if(/sku|pack_grams|column .*does not exist/i.test(error.message||""))return fetchAll("stock_movements","product_id,quantity_change,reason,created_at","created_at");throw error;})
+        fetchAll("stock_movements","product_id,quantity_change,reason,created_at,sku,pack_grams","created_at").catch(async error=>{if(/sku|pack_grams|column .*does not exist/i.test(error.message||""))return fetchAll("stock_movements","product_id,quantity_change,reason,created_at","created_at");throw error;}),
+        db.from("order_items").select("order_id,product_id,quantity,sku,pack_grams").then(r=>{if(r.error && /sku|pack_grams|column .*does not exist/i.test(r.error.message||""))return db.from("order_items").select("order_id,product_id,quantity").then(x=>{if(x.error)throw x.error;return x.data||[];});if(r.error)throw r.error;return r.data||[];})
       ]);
       const sel=$("productFilter"),prev=sel.value;
       sel.innerHTML='<option value="">All products</option>'+products.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");
