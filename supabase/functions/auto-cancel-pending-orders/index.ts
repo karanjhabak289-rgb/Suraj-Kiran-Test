@@ -19,6 +19,8 @@ Deno.serve(async (req) => {
     if (!resendKey) console.warn("RESEND_API_KEY is not configured; customer cancellation emails cannot be sent.");
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: tokenAllowed, error: tokenError } = await admin.rpc("verify_auto_cancel_scheduler_token", { p_token: token });
+    if (tokenError || tokenAllowed !== true) return json({ error: "Not authorised." }, 401);
     const cutoff = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
     const { data: stale, error: readError } = await admin.from("orders")
       .select("id,customer_email,customer_name,total_amount,created_at")
