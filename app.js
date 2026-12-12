@@ -1159,6 +1159,20 @@ function ensureCheckout(hasItems) {
         "<p>Keep this Order ID for your records. To view or manage this order later, use Ask Suraj and verify this email address.</p>" +
         "<a class='btn btn-primary' href='" + escapeHtml(trackingHref) + "'>Track your order</a> " +
         "<a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
+      // Show the active festival greeting on the order confirmation only.
+      // This is deliberately independent of discount settings and fails silently.
+      try {
+        const {data:greetingRows,error:greetingError}=await db.rpc("get_active_festival_greeting");
+        const activeGreeting=Array.isArray(greetingRows)?greetingRows[0]:null;
+        if(!greetingError&&activeGreeting?.greeting_message){
+          const greeting=document.createElement("p");
+          greeting.className="festival-order-greeting";
+          greeting.textContent=activeGreeting.greeting_message;
+          success.insertBefore(greeting,success.firstChild);
+        }
+      } catch(greetingError) {
+        console.warn("Festival greeting is unavailable; order confirmation remains complete.",greetingError);
+      }
       message.textContent = "";
     });
   }
