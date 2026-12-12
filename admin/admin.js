@@ -637,7 +637,7 @@
       if (orderAlertAudio?.state === "suspended") await orderAlertAudio.resume();
       playOrderAlertTone();
       const status = el("dataStatus");
-      if (status) status.textContent = "Order alerts are running automatically.";
+
     } catch (_) {
       orderAlertAudioReady = false;
     }
