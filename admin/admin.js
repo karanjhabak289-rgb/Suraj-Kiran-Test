@@ -624,30 +624,28 @@
     }
   }
 
-  async function enableAdminOrderAlerts() {
-    const button = el("enableOrderAlerts");
-    if (button) button.disabled = true;
+  let orderAlertAudioReady = false;
+  async function initializeAdminOrderAlertsFromInteraction() {
+    if (orderAlertAudioReady) return;
+    orderAlertAudioReady = true;
     try {
-      if ("Notification" in window) {
-        if (Notification.permission === "default") await Notification.requestPermission();
+      if ("Notification" in window && Notification.permission === "default") {
+        void Notification.requestPermission();
       }
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass && !orderAlertAudio) {
-        orderAlertAudio = new AudioContextClass();
-        await orderAlertAudio.resume();
-      }
-      if (button) {
-        button.textContent = ("Notification" in window && Notification.permission === "granted")
-          ? "Alerts enabled" : "Sound enabled · allow browser notifications";
-        button.disabled = false;
-      }
+      if (AudioContextClass && !orderAlertAudio) orderAlertAudio = new AudioContextClass();
+      if (orderAlertAudio?.state === "suspended") await orderAlertAudio.resume();
       playOrderAlertTone();
-    } catch (error) {
-      if (button) { button.disabled = false; button.textContent = "Enable order alerts"; }
+      const status = el("dataStatus");
+      if (status) status.textContent = "Order alerts are running automatically.";
+    } catch (_) {
+      orderAlertAudioReady = false;
     }
   }
 
-  el("enableOrderAlerts")?.addEventListener("click", enableAdminOrderAlerts);
+  // No ON/OFF control: the first normal admin interaction unlocks browser alerts/audio.
+  document.addEventListener("pointerdown", initializeAdminOrderAlertsFromInteraction, { once: true, capture: true });
+  document.addEventListener("keydown", initializeAdminOrderAlertsFromInteraction, { once: true, capture: true });
 
   function startAdminOrderAlertChecks() {
     if (orderAlertTimer) return;
