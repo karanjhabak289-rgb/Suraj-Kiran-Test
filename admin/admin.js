@@ -652,9 +652,7 @@
   function startAdminOrderAlertChecks() {
     if (orderAlertTimer) return;
     void pollAdminOrderAlerts();
-    orderAlertTimer = window.setInterval(() => {
-      if (!document.hidden) void pollAdminOrderAlerts();
-    }, 15000);
+    orderAlertTimer = window.setInterval(() => { void pollAdminOrderAlerts(); }, 15000);
   }
 
   function stopAdminOrderAlertChecks() {
