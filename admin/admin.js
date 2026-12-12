@@ -636,8 +636,6 @@
       if (AudioContextClass && !orderAlertAudio) orderAlertAudio = new AudioContextClass();
       if (orderAlertAudio?.state === "suspended") await orderAlertAudio.resume();
       playOrderAlertTone();
-      const status = el("dataStatus");
-
     } catch (_) {
       orderAlertAudioReady = false;
     }
