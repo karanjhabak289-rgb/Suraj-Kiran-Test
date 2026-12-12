@@ -691,6 +691,11 @@ p {
   background: #f1eee5;
 }
 
+/* Keep the collection page title more compact without affecting other page headings. */
+.page-hero h1 {
+  font-size: clamp(40px, 4.8vw, 68px);
+}
+
 .catalog-tools {
   display: flex;
   gap: 15px;
