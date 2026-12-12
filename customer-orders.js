@@ -11,14 +11,24 @@
   const date=v=>v?new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
   const stages=["Pending","Processing","Dispatched","Delivered"];
   const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
-  function statusHtml(status){
+  let paidDeliveryRefreshTimer=null;
+  function statusHtml(order){
+    const status=order.order_status||"Pending";
     if(status==="Cancelled")return '<p class="order-cancelled">Order cancelled</p>';
     if(status==="Returned")return '<p class="order-cancelled">Order returned. Please contact our team if you need assistance.</p>';
     const aliases={"Confirmed":"Processing","Shipped":"Dispatched","Out for Delivery":"Dispatched"};
     const normalized=aliases[status]||status;
     const current=stages.indexOf(normalized);
-    if(current<0)return '<p class="order-status">Current status: '+esc(status||"Pending")+'</p>';
-    return '<div class="status-track" aria-label="Order status: '+esc(normalized)+'">'+stages.map((s,i)=>'<div class="status-step '+(i<current?'done':i===current?'current':'')+'">'+(i<current?'✓ ':'')+s+'</div>').join("")+'</div>';
+    if(current<0)return '<p class="order-status">Current status: '+esc(status)+'</p>';
+    const paymentMethod=String(order.payment_method||"COD").toLowerCase();
+    const isCod=paymentMethod==="cod"||paymentMethod.includes("cash on delivery");
+    const paidAt=order.payment_marked_at?new Date(order.payment_marked_at).getTime():NaN;
+    const deliveredConfirmed=isCod&&normalized==="Delivered"&&order.payment_status==="Paid"&&Number.isFinite(paidAt)&&Date.now()-paidAt>=3*60*60*1000;
+    return '<div class="status-track" aria-label="Order status: '+esc(normalized)+'">'+stages.map((s,i)=>{
+      const complete=i<current||(i===current&&deliveredConfirmed);
+      const active=i===current&&!deliveredConfirmed;
+      return '<div class="status-step '+(complete?'done':active?'current':'')+'">'+(complete?'✓ ':'')+s+'</div>';
+    }).join("")+'</div>';
   }
   async function reviewPanel(item, order) {
     if(order.order_status!=="Delivered" || order.payment_status!=="Paid") return "";
@@ -35,11 +45,17 @@
       '<div class="review-photo-preview" aria-live="polite"></div><button class="btn btn-primary" type="submit">Submit review</button><p class="review-form-message" role="status" aria-live="polite"></p></form>';
   }
   async function loadOrders(user){
+    if(paidDeliveryRefreshTimer){clearTimeout(paidDeliveryRefreshTimer);paidDeliveryRefreshTimer=null;}
     auth.hidden=true;content.hidden=false;byId("ordersSignedIn").textContent="Signed in as "+user.email;
     list.innerHTML='<div class="orders-panel">Loading your orders…</div>';
     let {data:orders,error}=await db.from("orders")
-      .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,discount_total,payment_method,payment_status,order_status,cancellation_message,cancellation_requested_at,created_at")
+      .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,discount_total,payment_method,payment_status,payment_marked_at,order_status,cancellation_message,cancellation_requested_at,created_at")
       .eq("customer_email",user.email).order("created_at",{ascending:false});
+    if(error && /payment_marked_at/i.test(error.message||"")){
+      ({data:orders,error}=await db.from("orders")
+        .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,discount_total,payment_method,payment_status,order_status,cancellation_message,cancellation_requested_at,created_at")
+        .eq("customer_email",user.email).order("created_at",{ascending:false}));
+    }
     if(error && /discount_total/i.test(error.message||"")){
       ({data:orders,error}=await db.from("orders")
         .select("id,customer_email,customer_name,phone,full_address,postal_code,total_amount,cod_charge,payment_method,payment_status,order_status,cancellation_message,cancellation_requested_at,created_at")
@@ -73,9 +89,25 @@
         : order.order_status==="Processing"
           ? (order.cancellation_requested_at ? '<p class="orders-message">Cancellation request sent. Our team will review it.</p>' : '<button class="btn btn-ghost" type="button" data-cancel-order="'+esc(order.id)+'">Request cancellation</button>')
           : '';
-      return '<article class="order-card"><div class="order-head"><div><strong>Order placed</strong><div>'+esc(date(order.created_at))+'</div><div class="order-id">Order ID: '+esc(order.id)+'</div></div><div><div class="order-total">'+money(total)+'</div><div class="order-id">Total due on delivery</div></div></div>'+statusHtml(order.order_status||"Pending")+(order.order_status==="Cancelled"?'<div class="orders-panel"><strong>Cancellation message</strong><p>'+esc(order.cancellation_message||"This order was cancelled.")+'</p></div>':'')+(order.cancellation_requested_at?'<p class="orders-message">Cancellation request sent. Our team will review it.</p>':'')+'<div class="order-lines"><strong>Items ordered</strong>'+itemHtml+'</div><div class="order-line"><span>Original product subtotal</span><span>'+money(originalSubtotal)+'</span></div>'+(discountTotal>0?'<div class="order-line"><span>Festival discount</span><strong>− '+money(discountTotal)+'</strong></div>':'')+'<div class="order-line"><span>Discounted product subtotal</span><span>'+money(netSubtotal)+'</span></div><div class="order-line"><span>COD charge</span><span>'+money(cod)+'</span></div><div class="order-line"><strong>Total payable</strong><strong>'+money(total)+'</strong></div><div class="order-meta"><span>Payment: '+esc(order.payment_method||"Cash on Delivery")+'</span><span>Payment status: '+esc(order.payment_status||"Pending")+'</span></div><div class="order-address"><strong>Delivery address</strong><br>'+esc(order.customer_name)+' · '+esc(order.phone)+'<br>'+esc(order.full_address)+' · PIN '+esc(order.postal_code)+'</div>'+cancelAction+'</article>';
+      return '<article class="order-card"><div class="order-head"><div><strong>Order placed</strong><div>'+esc(date(order.created_at))+'</div><div class="order-id">Order ID: '+esc(order.id)+'</div></div><div><div class="order-total">'+money(total)+'</div><div class="order-id">Total due on delivery</div></div></div>'+statusHtml(order)+(order.order_status==="Cancelled"?'<div class="orders-panel"><strong>Cancellation message</strong><p>'+esc(order.cancellation_message||"This order was cancelled.")+'</p></div>':'')+(order.cancellation_requested_at?'<p class="orders-message">Cancellation request sent. Our team will review it.</p>':'')+'<div class="order-lines"><strong>Items ordered</strong>'+itemHtml+'</div><div class="order-line"><span>Original product subtotal</span><span>'+money(originalSubtotal)+'</span></div>'+(discountTotal>0?'<div class="order-line"><span>Festival discount</span><strong>− '+money(discountTotal)+'</strong></div>':'')+'<div class="order-line"><span>Discounted product subtotal</span><span>'+money(netSubtotal)+'</span></div><div class="order-line"><span>COD charge</span><span>'+money(cod)+'</span></div><div class="order-line"><strong>Total payable</strong><strong>'+money(total)+'</strong></div><div class="order-meta"><span>Payment: '+esc(order.payment_method||"Cash on Delivery")+'</span><span>Payment status: '+esc(order.payment_status||"Pending")+'</span></div><div class="order-address"><strong>Delivery address</strong><br>'+esc(order.customer_name)+' · '+esc(order.phone)+'<br>'+esc(order.full_address)+' · PIN '+esc(order.postal_code)+'</div>'+cancelAction+'</article>';
     }));
     list.innerHTML=cards.join("");
+    // If a COD delivery reaches the 3-hour confirmation point while this page
+    // stays open, refresh the tracker once; persisted timestamps also survive reloads.
+    const nextPaidConfirmation=(orders||[])
+      .filter(order=>String(order.order_status)==="Delivered"
+        &&String(order.payment_status)==="Paid"
+        &&(String(order.payment_method||"COD").toLowerCase()==="cod"
+          ||String(order.payment_method||"").toLowerCase().includes("cash on delivery"))
+        &&order.payment_marked_at)
+      .map(order=>new Date(order.payment_marked_at).getTime()+3*60*60*1000)
+      .filter(time=>Number.isFinite(time)&&time>Date.now())
+      .sort((a,b)=>a-b)[0];
+    if(nextPaidConfirmation){
+      paidDeliveryRefreshTimer=setTimeout(()=>{
+        if(!document.hidden)loadOrders(user);
+      },Math.min(nextPaidConfirmation-Date.now()+500,2147483000));
+    }
   }
   list.addEventListener("click",async event=>{
     const star=event.target.closest("[data-star]");
