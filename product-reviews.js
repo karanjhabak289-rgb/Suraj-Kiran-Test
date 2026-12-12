@@ -21,6 +21,34 @@
     else{
       const count=(reviews||[]).length,avg=count?reviews.reduce((s,r)=>s+Number(r.rating),0)/count:0;
       summary.innerHTML=count?'<div class="sk-review-score"><strong>'+avg.toFixed(1)+'</strong><span class="sk-stars" aria-label="'+avg.toFixed(1)+' out of 5 stars">'+stars(Math.round(avg))+'</span><span>'+count+' verified '+(count===1?'review':'reviews')+'</span></div>':'<p class="sk-no-reviews">No customer reviews yet. Be the first verified buyer to share your experience.</p>';
+
+      // Add Product review rich-result data only from approved, real customer reviews.
+      // The UI query is capped at 50; only publish an aggregate when we know this
+      // result set is complete (fewer than 50 records). Never invent ratings/reviews.
+      const validRatings=(reviews||[]).filter(r=>Number.isFinite(Number(r.rating))&&Number(r.rating)>=1&&Number(r.rating)<=5);
+      const schemaReviews=validRatings.filter(r=>String(r.review_text||"").trim()&&String(r.reviewer_name||"").trim());
+      const schemaNode=document.getElementById("surajProductSchema");
+      if(schemaNode&&validRatings.length>0){
+        try{
+          const schema=JSON.parse(schemaNode.textContent);
+          if(schema["@type"]==="Product"){
+            if(validRatings.length<50){
+              const ratingAverage=validRatings.reduce((sum,r)=>sum+Number(r.rating),0)/validRatings.length;
+              schema.aggregateRating={"@type":"AggregateRating","ratingValue":Number(ratingAverage.toFixed(2)),"reviewCount":validRatings.length,"bestRating":5,"worstRating":1};
+            }
+            if(schemaReviews.length){
+              schema.review=schemaReviews.map(r=>({
+                "@type":"Review",
+                "author":{"@type":"Person","name":String(r.reviewer_name).trim()},
+                "datePublished":r.created_at?new Date(r.created_at).toISOString().slice(0,10):undefined,
+                "reviewBody":String(r.review_text).trim(),
+                "reviewRating":{"@type":"Rating","ratingValue":Number(r.rating),"bestRating":5,"worstRating":1}
+              })).map(review=>Object.fromEntries(Object.entries(review).filter(([,value])=>value!==undefined)));
+            }
+            schemaNode.textContent=JSON.stringify(schema);
+          }
+        }catch(schemaError){console.warn("Approved review structured data could not be added.",schemaError);}
+      }
       list.innerHTML=(await Promise.all((reviews||[]).map(async r=>{
         const name=String(r.reviewer_name||"Customer").trim().split(/\s+/)[0]||"Customer";
         const photoUrls=await Promise.all((r.photo_paths||[]).map(async path=>{const {data,error}=await db.storage.from("review-photos").createSignedUrl(path,3600);return error?null:data?.signedUrl||null;}));
