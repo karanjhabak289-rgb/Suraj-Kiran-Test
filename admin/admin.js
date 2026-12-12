@@ -55,6 +55,7 @@
   let productsCache = [];
 
   function signedOut(message = "") {
+    stopAdminOrderAlertChecks();
     login.hidden = false; dash.hidden = true; loginMsg.textContent = message;
   }
   function productMessage(message, ok = false) {
@@ -544,6 +545,125 @@
     }
   });
 
+  // Admin alerts: only newly inserted orders and transitions into Cancelled.
+  let orderAlertTimer = null;
+  let orderAlertBaselineReady = false;
+  let orderAlertState = new Map();
+  let orderAlertAudio = null;
+  let orderAlertBusy = false;
+
+  function playOrderAlertTone() {
+    try {
+      if (!orderAlertAudio) return;
+      const ctx = orderAlertAudio;
+      if (ctx.state === "suspended") void ctx.resume();
+      const now = ctx.currentTime;
+      [0, 0.22].forEach((offset, index) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = index ? 880 : 660;
+        gain.gain.setValueAtTime(0.0001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + offset + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.18);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now + offset); osc.stop(now + offset + 0.2);
+      });
+    } catch (_) {}
+  }
+
+  function sendAdminOrderAlert(title, body, tag) {
+    playOrderAlertTone();
+    if ("Notification" in window && Notification.permission === "granted") {
+      try { new Notification(title, { body, tag, icon: "../Logo-v2.webp" }); } catch (_) {}
+    }
+    const status = el("dataStatus");
+    if (status) status.textContent = title + " · " + body;
+  }
+
+  async function pollAdminOrderAlerts() {
+    if (orderAlertBusy || dash.hidden || document.hidden && !orderAlertBaselineReady) return;
+    orderAlertBusy = true;
+    try {
+      const { data, error } = await db.from("orders")
+        .select("id,customer_name,total_amount,payment_method,payment_status,order_status,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (error) throw error;
+      const rows = data || [];
+      if (!orderAlertBaselineReady) {
+        orderAlertState = new Map(rows.map(order => [String(order.id), String(order.order_status || "Pending")]));
+        orderAlertBaselineReady = true;
+        return;
+      }
+      let changed = false;
+      for (const order of rows.slice().reverse()) {
+        const id = String(order.id);
+        const previous = orderAlertState.get(id);
+        if (previous === undefined) {
+          sendAdminOrderAlert(
+            "New Suraj Kiran order",
+            (order.customer_name || "Customer") + " · " + money(order.total_amount) + " · " + (order.payment_method || "Payment") + " (" + (order.payment_status || "Pending") + ")",
+            "new-order-" + id
+          );
+          changed = true;
+        } else if (previous !== "Cancelled" && order.order_status === "Cancelled") {
+          sendAdminOrderAlert(
+            "Order cancelled",
+            (order.customer_name || "Customer") + " · " + money(order.total_amount) + " · Order " + id,
+            "cancelled-order-" + id
+          );
+          changed = true;
+        }
+        orderAlertState.set(id, String(order.order_status || "Pending"));
+      }
+      if (changed) await loadDashboard();
+    } catch (error) {
+      console.warn("Admin order alert check failed:", error?.message || error);
+    } finally {
+      orderAlertBusy = false;
+    }
+  }
+
+  async function enableAdminOrderAlerts() {
+    const button = el("enableOrderAlerts");
+    if (button) button.disabled = true;
+    try {
+      if ("Notification" in window) {
+        if (Notification.permission === "default") await Notification.requestPermission();
+      }
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass && !orderAlertAudio) {
+        orderAlertAudio = new AudioContextClass();
+        await orderAlertAudio.resume();
+      }
+      if (button) {
+        button.textContent = ("Notification" in window && Notification.permission === "granted")
+          ? "Alerts enabled" : "Sound enabled · allow browser notifications";
+        button.disabled = false;
+      }
+      playOrderAlertTone();
+    } catch (error) {
+      if (button) { button.disabled = false; button.textContent = "Enable order alerts"; }
+    }
+  }
+
+  el("enableOrderAlerts")?.addEventListener("click", enableAdminOrderAlerts);
+
+  function startAdminOrderAlertChecks() {
+    if (orderAlertTimer) return;
+    void pollAdminOrderAlerts();
+    orderAlertTimer = window.setInterval(() => {
+      if (!document.hidden) void pollAdminOrderAlerts();
+    }, 15000);
+  }
+
+  function stopAdminOrderAlertChecks() {
+    if (orderAlertTimer) window.clearInterval(orderAlertTimer);
+    orderAlertTimer = null;
+    orderAlertBaselineReady = false;
+    orderAlertState.clear();
+  }
+
   async function verify(session, justSignedIn=false) {
     if (!session?.user) { signedOut(); return; }
     if(!justSignedIn && (!readAdminExpiry() || Date.now()>=readAdminExpiry())){
@@ -559,6 +679,7 @@
     login.hidden = true; dash.hidden = false;
     el("signedInAs").textContent = "Signed in as " + session.user.email + " · Session expires in 12 hours";
     await loadDashboard();
+    startAdminOrderAlertChecks();
     await loadReviewModeration();
   }
   el("togglePassword").addEventListener("click", () => {
@@ -579,7 +700,7 @@
     loginBtn.disabled = false; loginBtn.textContent = "Sign in securely";
   });
   el("refreshButton").addEventListener("click", loadDashboard);
-  el("signOutButton").addEventListener("click", async () => { clearAdminExpiry(); await db.auth.signOut({scope:"local"}); signedOut(); });
+  el("signOutButton").addEventListener("click", async () => { stopAdminOrderAlertChecks(); clearAdminExpiry(); await db.auth.signOut({scope:"local"}); signedOut(); });
   el("ordersBody").addEventListener("click", async event => {
     const editDeliveryButton=event.target.closest("[data-edit-delivery]");
     if(editDeliveryButton){
