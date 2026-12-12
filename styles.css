@@ -1191,3 +1191,7 @@ p {
   .cart-price{min-width:92px;gap:5px}
   .cart-price-values strong{font-size:16px}
 }
+
+
+/* Festival greeting shown only after a successful order placement. */
+.festival-order-greeting{margin:0 0 18px;padding:16px 18px;border:1px solid #d8c58b;border-left:4px solid #b99a4d;border-radius:10px;background:#fbf7e9;color:#244b38;font-family:Georgia,serif;font-size:1.12rem;font-weight:600;line-height:1.5;}
