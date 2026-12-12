@@ -23,7 +23,7 @@
     const paymentMethod=String(order.payment_method||"COD").toLowerCase();
     const isCod=paymentMethod==="cod"||paymentMethod.includes("cash on delivery");
     const paidAt=order.payment_marked_at?new Date(order.payment_marked_at).getTime():NaN;
-    const deliveredConfirmed=isCod&&normalized==="Delivered"&&order.payment_status==="Paid"&&Number.isFinite(paidAt)&&Date.now()-paidAt>=3*60*60*1000;
+    const deliveredConfirmed=isCod&&normalized==="Delivered"&&order.payment_status==="Paid"&&Number.isFinite(paidAt)&&Date.now()-paidAt>=30*60*1000;
     return '<div class="status-track" aria-label="Order status: '+esc(normalized)+'">'+stages.map((s,i)=>{
       const complete=i<current||(i===current&&deliveredConfirmed);
       const active=i===current&&!deliveredConfirmed;
@@ -92,7 +92,7 @@
       return '<article class="order-card"><div class="order-head"><div><strong>Order placed</strong><div>'+esc(date(order.created_at))+'</div><div class="order-id">Order ID: '+esc(order.id)+'</div></div><div><div class="order-total">'+money(total)+'</div><div class="order-id">Total due on delivery</div></div></div>'+statusHtml(order)+(order.order_status==="Cancelled"?'<div class="orders-panel"><strong>Cancellation message</strong><p>'+esc(order.cancellation_message||"This order was cancelled.")+'</p></div>':'')+(order.cancellation_requested_at?'<p class="orders-message">Cancellation request sent. Our team will review it.</p>':'')+'<div class="order-lines"><strong>Items ordered</strong>'+itemHtml+'</div><div class="order-line"><span>Original product subtotal</span><span>'+money(originalSubtotal)+'</span></div>'+(discountTotal>0?'<div class="order-line"><span>Festival discount</span><strong>− '+money(discountTotal)+'</strong></div>':'')+'<div class="order-line"><span>Discounted product subtotal</span><span>'+money(netSubtotal)+'</span></div><div class="order-line"><span>COD charge</span><span>'+money(cod)+'</span></div><div class="order-line"><strong>Total payable</strong><strong>'+money(total)+'</strong></div><div class="order-meta"><span>Payment: '+esc(order.payment_method||"Cash on Delivery")+'</span><span>Payment status: '+esc(order.payment_status||"Pending")+'</span></div><div class="order-address"><strong>Delivery address</strong><br>'+esc(order.customer_name)+' · '+esc(order.phone)+'<br>'+esc(order.full_address)+' · PIN '+esc(order.postal_code)+'</div>'+cancelAction+'</article>';
     }));
     list.innerHTML=cards.join("");
-    // If a COD delivery reaches the 3-hour confirmation point while this page
+    // If a COD delivery reaches the 30-minute confirmation point while this page
     // stays open, refresh the tracker once; persisted timestamps also survive reloads.
     const nextPaidConfirmation=(orders||[])
       .filter(order=>String(order.order_status)==="Delivered"
@@ -100,7 +100,7 @@
         &&(String(order.payment_method||"COD").toLowerCase()==="cod"
           ||String(order.payment_method||"").toLowerCase().includes("cash on delivery"))
         &&order.payment_marked_at)
-      .map(order=>new Date(order.payment_marked_at).getTime()+3*60*60*1000)
+      .map(order=>new Date(order.payment_marked_at).getTime()+30*60*1000)
       .filter(time=>Number.isFinite(time)&&time>Date.now())
       .sort((a,b)=>a-b)[0];
     if(nextPaidConfirmation){
