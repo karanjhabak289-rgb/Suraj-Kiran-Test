@@ -558,16 +558,16 @@
       const ctx = orderAlertAudio;
       if (ctx.state === "suspended") void ctx.resume();
       const now = ctx.currentTime;
-      [0, 0.22].forEach((offset, index) => {
+      [0, 0.30].forEach((offset, index) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "sine";
         osc.frequency.value = index ? 880 : 660;
         gain.gain.setValueAtTime(0.0001, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.16, now + offset + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.45, now + offset + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.26);
         osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(now + offset); osc.stop(now + offset + 0.2);
+        osc.start(now + offset); osc.stop(now + offset + 0.28);
       });
     } catch (_) {}
   }
