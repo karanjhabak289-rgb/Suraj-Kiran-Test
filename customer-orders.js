@@ -105,7 +105,7 @@
       .sort((a,b)=>a-b)[0];
     if(nextPaidConfirmation){
       paidDeliveryRefreshTimer=setTimeout(()=>{
-        if(!document.hidden)loadOrders(user);
+        loadOrders(user);
       },Math.min(nextPaidConfirmation-Date.now()+500,2147483000));
     }
   }
