@@ -713,13 +713,25 @@ function renderProductDetails() {
   }
   canonicalLink.href = productCanonical;
 
+  // Reuse the page's existing static Product JSON-LD when present.
+  // This keeps one Product entity instead of publishing duplicate schemas.
   let productSchema = document.getElementById("surajProductSchema");
   if (!productSchema) {
+    productSchema = [...document.querySelectorAll('script[type="application/ld+json"]')].find(node => {
+      try {
+        const data = JSON.parse(node.textContent);
+        return data && data["@type"] === "Product";
+      } catch (_) {
+        return false;
+      }
+    });
+  }
+  if (!productSchema) {
     productSchema = document.createElement("script");
-    productSchema.id = "surajProductSchema";
     productSchema.type = "application/ld+json";
     document.head.appendChild(productSchema);
   }
+  productSchema.id = "surajProductSchema";
   productSchema.textContent = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "Product",
