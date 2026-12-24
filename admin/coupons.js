@@ -2,7 +2,7 @@
   const cfg=window.SURAJ_SUPABASE_CONFIG, $=id=>document.getElementById(id);
   if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){$("couponLoginMessage").textContent="Supabase is not configured.";return;}
   const db=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-  let userType="all", claims=[], sessionUser=null;
+  let userType="all", claims=[], customers=[], couponRows=[], sessionUser=null;
   const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
   const date=v=>v?new Date(v).toLocaleString("en-IN"):"—";
@@ -11,6 +11,32 @@
     if(error||!data){await db.auth.signOut({scope:"local"});$("couponLoginMessage").textContent="This account is not authorised for admin access.";return;}
     sessionUser=session.user;$("couponLogin").hidden=true;$("couponDashboard").hidden=false;$("couponAdminEmail").textContent="Signed in as "+session.user.email;
     await refreshAll();
+  }
+  async function refreshInventory(){
+    const [codes,profiles,redemptions]=await Promise.all([
+      db.from("coupon_codes").select("id,code,reward_amount,status,created_at,redeemed_at,redeemed_by").order("created_at",{ascending:false}).limit(2000),
+      db.from("coupon_profiles").select("user_id,full_name,whatsapp_number,upi_id,user_type,firm_name,updated_at").order("updated_at",{ascending:false}).limit(1000),
+      db.from("coupon_redemptions").select("id,coupon_id,user_id,reward_claim_id,reward_amount,redeemed_at").order("redeemed_at",{ascending:false}).limit(2000)
+    ]);
+    if(codes.error||profiles.error||redemptions.error){
+      $("inventoryStatusText").textContent="Could not load coupon/customer records: "+(codes.error||profiles.error||redemptions.error).message;return;
+    }
+    couponRows=codes.data||[];
+    const redemptionList=redemptions.data||[];
+    const profileList=profiles.data||[];
+    customers=profileList.map(p=>({...p,redemptions:redemptionList.filter(r=>r.user_id===p.user_id).map(r=>({...r,code:couponRows.find(c=>c.id===r.coupon_id)?.code||"—"}))}));
+    renderInventory();renderCustomers();
+  }
+  function renderInventory(){
+    const term=$("inventorySearch").value.trim().toLowerCase(), filter=$("inventoryStatus").value;
+    const rows=couponRows.filter(c=>(filter==="all"||c.status===filter)&&(!term||c.code.toLowerCase().includes(term)));
+    $("inventoryStatusText").textContent=rows.length+" coupon(s) shown · "+couponRows.filter(c=>c.status==="available").length+" available · "+couponRows.filter(c=>c.status==="redeemed").length+" redeemed.";
+    $("couponInventory").innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Coupon code</th><th>Reward</th><th>Status</th><th>Created</th><th>Redeemed at</th></tr></thead><tbody>'+rows.map(c=>'<tr><td><b>'+esc(c.code)+'</b></td><td>'+money(c.reward_amount)+'</td><td>'+esc(c.status.toUpperCase())+'</td><td>'+esc(date(c.created_at))+'</td><td>'+esc(date(c.redeemed_at))+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No coupons match this filter.</p>';
+  }
+  function renderCustomers(){
+    const rows=customers.filter(c=>userType==="all"||c.user_type===userType);
+    $("customerStatus").textContent=rows.length+" customer profile(s) · "+rows.reduce((n,c)=>n+c.redemptions.length,0)+" coupon redemption(s).";
+    $("couponCustomers").innerHTML=rows.length?rows.map(c=>'<article class="claim-card"><div class="claim-head"><div><b>'+esc(c.full_name)+'</b><div class="claim-meta">'+esc((c.user_type||"").toUpperCase())+(c.firm_name?' · '+esc(c.firm_name):'')+'<br>WhatsApp: '+esc(c.whatsapp_number)+' · UPI: '+esc(c.upi_id)+'<br>'+c.redemptions.length+' redeemed coupon(s)</div></div><div class="claim-amount">'+money(c.redemptions.reduce((n,r)=>n+Number(r.reward_amount||0),0))+'</div></div><div class="claim-meta">'+(c.redemptions.length?'<b>Redeemed coupons:</b><br>'+c.redemptions.map(r=>esc(r.code)+' — '+money(r.reward_amount)+' — '+esc(date(r.redeemed_at))+(r.reward_claim_id?' · Included in claim':' · Not yet claimed')).join("<br>"):'No redeemed coupons yet.')+'</div></article>').join(""):'<p class="muted">No customer profiles found for this category.</p>';
   }
   async function refreshStats(){
     const [all,available,redeemed,pending]=await Promise.all([
@@ -44,7 +70,7 @@
       (!isDelivered?'<div class="claim-ops">'+(!approved?'<button type="button" data-approve="'+esc(c.id)+'">Admin Pass</button>':'')+'<input type="text" data-txn="'+esc(c.id)+'" placeholder="UPI transaction reference" value="'+esc(c.transaction_reference||'')+'"><input type="file" data-proof="'+esc(c.id)+'" accept="image/jpeg,image/png,image/webp,application/pdf"><button type="button" data-deliver="'+esc(c.id)+'">Mark Reward Delivered</button></div>':'')+'</article>';
     }).join(""):'<p class="muted">No reward claims found.</p>';
   }
-  async function refreshAll(){await Promise.all([refreshStats(),refreshClaims()]);}
+  async function refreshAll(){await Promise.all([refreshStats(),refreshClaims(),refreshInventory()]);}
   $("couponLoginForm").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$("couponLoginMessage").textContent="Signing in…";const {data,error}=await db.auth.signInWithPassword({email:$("couponEmail").value.trim(),password:$("couponPassword").value});b.disabled=false;if(error){$("couponLoginMessage").textContent=error.message;return;}await verify(data.session);});
   $("downloadCouponTemplate").addEventListener("click",()=>{const ws=XLSX.utils.aoa_to_sheet([["Coupon Code","Reward Amount"],["SK100001",5],["SK100002",10],["SK100003",20],["SK100004",40]]);ws["!cols"]=[{wch:24},{wch:18}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Coupons");XLSX.writeFile(wb,"Suraj-Kiran-Coupon-Import-Template.xlsx");});
   $("importCoupons").addEventListener("click",async()=>{
@@ -81,7 +107,7 @@
       await refreshAll();
     }
   });
-  document.querySelectorAll("[data-user-type]").forEach(b=>b.addEventListener("click",()=>{userType=b.dataset.userType;document.querySelectorAll("[data-user-type]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));void refreshClaims();}));
+  document.querySelectorAll("[data-user-type]").forEach(b=>b.addEventListener("click",()=>{userType=b.dataset.userType;document.querySelectorAll("[data-user-type]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderCustomers();void refreshClaims();}));\n  $("inventoryStatus").addEventListener("change",renderInventory);$("inventorySearch").addEventListener("input",renderInventory);
   $("claimStatus").addEventListener("change",refreshClaims);$("claimSearch").addEventListener("input",renderClaims);
   $("showAllTransactions").addEventListener("click",()=>{$("claimStatus").value="all";void refreshClaims();});
   $("couponRefresh").addEventListener("click",refreshAll);
