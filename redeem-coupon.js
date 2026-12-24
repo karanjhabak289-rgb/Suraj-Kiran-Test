@@ -52,7 +52,7 @@
   $("verifyOtp").addEventListener("click", async () => {
     const email = $("email").value.trim().toLowerCase();
     const token = $("otp").value.trim();
-    if (!/^\d{6}$/.test(token)) { status("Enter the 6-digit code from your email."); return; }
+    if (!/^\d{8}$/.test(token)) { status("Enter the 8-digit code from your email."); return; }
     $("verifyOtp").disabled = true;
     status("Verifying email…");
     const { data, error } = await db.auth.verifyOtp({ email, token, type: "email" });
