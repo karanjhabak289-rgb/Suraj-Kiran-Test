@@ -81,7 +81,20 @@
     }).join(""):'<p class="muted">No reward claims found.</p>';
   }
   async function refreshAll(){await refreshInventory();await Promise.all([refreshStats(),refreshClaims()]);}
-  $("couponLoginForm").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$("couponLoginMessage").textContent="Signing in…";const {data,error}=await db.auth.signInWithPassword({email:$("couponEmail").value.trim(),password:$("couponPassword").value});b.disabled=false;if(error){$("couponLoginMessage").textContent=error.message;return;}await verify(data.session);});
+  $("couponTogglePassword").addEventListener("click",()=>{const input=$("couponPassword"),show=input.type==="password";input.type=show?"text":"password";$("couponTogglePassword").textContent=show?"Hide":"Show";$("couponTogglePassword").setAttribute("aria-label",show?"Hide password":"Show password");$("couponTogglePassword").setAttribute("aria-pressed",String(show));});
+  $("couponLoginForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const button=e.submitter||$("couponLoginForm").querySelector('button[type="submit"]'),message=$("couponLoginMessage");
+    button.disabled=true;message.textContent="Signing in…";
+    try{
+      const {data,error}=await db.auth.signInWithPassword({email:$("couponEmail").value.trim(),password:$("couponPassword").value});
+      if(error){message.textContent="Login failed: "+error.message;return;}
+      if(!data?.session){message.textContent="Login did not return an active session. Please try again.";return;}
+      message.textContent="Login successful. Checking admin access…";
+      await verify(data.session);
+    }catch(err){message.textContent="Login error: "+(err?.message||"Unexpected error. Please refresh and try again.");}
+    finally{button.disabled=false;}
+  });
   $("downloadCouponTemplate").addEventListener("click",()=>{const ws=XLSX.utils.aoa_to_sheet([["Coupon Code","Reward Amount"],["SK100001",5],["SK100002",10],["SK100003",20],["SK100004",40]]);ws["!cols"]=[{wch:24},{wch:18}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Coupons");XLSX.writeFile(wb,"Suraj-Kiran-Coupon-Import-Template.xlsx");});
   $("importCoupons").addEventListener("click",async()=>{
     const file=$("couponExcelFile").files[0],status=$("couponImportStatus"),button=$("importCoupons");
