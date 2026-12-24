@@ -130,7 +130,8 @@
       await refreshAll();
     }
   });
-  document.querySelectorAll("[data-user-type]").forEach(b=>b.addEventListener("click",()=>{userType=b.dataset.userType;document.querySelectorAll("[data-user-type]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderCustomers();void refreshClaims();}));\n  $("inventoryStatus").addEventListener("change",renderInventory);$("inventorySearch").addEventListener("input",renderInventory);
+  document.querySelectorAll("[data-user-type]").forEach(b=>b.addEventListener("click",()=>{userType=b.dataset.userType;document.querySelectorAll("[data-user-type]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderCustomers();void refreshClaims();}));
+  $("inventoryStatus").addEventListener("change",renderInventory);$("inventorySearch").addEventListener("input",renderInventory);
   $("claimStatus").addEventListener("change",refreshClaims);$("claimSearch").addEventListener("input",renderClaims);
   $("showAllTransactions").addEventListener("click",()=>{$("claimStatus").value="all";void refreshClaims();});
   $("couponRefresh").addEventListener("click",refreshAll);
