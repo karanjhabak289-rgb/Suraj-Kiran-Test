@@ -14,6 +14,32 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   let verifiedEmail = "";
+  async function loadSavedProfile(userId) {
+    const { data, error } = await db.from("coupon_profiles")
+      .select("full_name,whatsapp_number,upi_id,user_type,firm_name")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) {
+      status("Your saved details could not be loaded. You can enter them again.");
+      return;
+    }
+    if (!data) return;
+    $("fullName").value = data.full_name || "";
+    $("phone").value = data.whatsapp_number || "";
+    $("upi").value = data.upi_id || "";
+    $("userType").value = data.user_type || "customer";
+    $("firmName").value = data.firm_name || "";
+    $("userType").dispatchEvent(new Event("change"));
+  }
+  function showVerifiedForm(user) {
+    verifiedEmail = user?.email || "";
+    $("email").value = verifiedEmail;
+    $("email").readOnly = true;
+    $("emailStep").hidden = true;
+    $("couponForm").hidden = false;
+    status("Email verified. Enter your coupon code.");
+    if (user?.id) loadSavedProfile(user.id);
+  }
   async function refreshWallet() {
     const { data, error } = await db.from("coupon_redemptions").select("reward_amount").is("reward_claim_id", null);
     if (error) { status("Coupon redeemed, but wallet could not be refreshed: " + error.message); return; }
@@ -25,6 +51,12 @@
     $("claimRewards").disabled = rows.length === 0;
     $("claimStatus").textContent = rows.length ? "Your pending rewards are ready to claim." : "No pending rewards yet.";
   }
+  db.auth.getSession().then(async ({ data, error }) => {
+    if (!error && data?.session?.user?.email_confirmed_at) {
+      showVerifiedForm(data.session.user);
+      await refreshWallet();
+    }
+  });
   $("claimRewards").addEventListener("click", async () => {
     const button = $("claimRewards");
     button.disabled = true;
@@ -58,11 +90,7 @@
     const { data, error } = await db.auth.verifyOtp({ email, token, type: "email" });
     $("verifyOtp").disabled = false;
     if (error) { status("Email verification failed: " + error.message); return; }
-    verifiedEmail = data.user?.email || email;
-    $("email").readOnly = true;
-    $("emailStep").hidden = true;
-    $("couponForm").hidden = false;
-    status("Email verified. You can now redeem your coupon.");
+    showVerifiedForm(data.user || { email });
     await refreshWallet();
   });
   $("userType").addEventListener("change", () => {
@@ -90,8 +118,8 @@
       status(data?.reason === "used" ? "This coupon has already been redeemed." : "This coupon code is invalid. Please check it and try again.");
       return;
     }
-    $("couponForm").reset();
-    status("Coupon redeemed successfully. Reward amount: ₹" + Number(data.amount).toLocaleString("en-IN") + ". Your reward has been added to your wallet.");
+    $("couponCode").value = "";
+    status("Coupon redeemed successfully. Reward amount: ₹" + Number(data.amount).toLocaleString("en-IN") + ". Your saved details are ready for the next coupon.");
     await refreshWallet();
   });
 })();
