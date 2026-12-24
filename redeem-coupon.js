@@ -35,8 +35,8 @@
       await refreshWallet();
       return;
     }
-    $("claimStatus").textContent = "Reward claim submitted. Claim ID: " + data.claim_id + ". Amount: ₹" + Number(data.amount).toLocaleString("en-IN") + ". Our team will review it.";
     await refreshWallet();
+    $("claimStatus").textContent = "Reward claim submitted. Claim ID: " + data.claim_id + ". Amount: ₹" + Number(data.amount).toLocaleString("en-IN") + ". Our team will review it.";
   });
   $("sendOtp").addEventListener("click", async () => {
     const email = $("email").value.trim().toLowerCase();
