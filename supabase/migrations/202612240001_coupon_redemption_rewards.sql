@@ -178,15 +178,15 @@ begin
     raise exception 'Enter your firm name.';
   end if;
 
+  select * into v_coupon from public.coupon_codes where code=v_code for update;
+  if not found then return jsonb_build_object('valid',false,'reason','invalid'); end if;
+  if v_coupon.status <> 'available' then return jsonb_build_object('valid',false,'reason','used'); end if;
+
   insert into public.coupon_profiles(user_id,full_name,whatsapp_number,upi_id,user_type,firm_name,updated_at)
   values(v_user_id,trim(p_full_name),v_phone,lower(trim(p_upi_id)),v_type,
     case when v_type='customer' then null else trim(p_firm_name) end,now())
   on conflict(user_id) do update set full_name=excluded.full_name, whatsapp_number=excluded.whatsapp_number,
     upi_id=excluded.upi_id, user_type=excluded.user_type, firm_name=excluded.firm_name, updated_at=now();
-
-  select * into v_coupon from public.coupon_codes where code=v_code for update;
-  if not found then return jsonb_build_object('valid',false,'reason','invalid'); end if;
-  if v_coupon.status <> 'available' then return jsonb_build_object('valid',false,'reason','used'); end if;
 
   update public.coupon_codes set status='redeemed', redeemed_by=v_user_id, redeemed_at=now()
     where id=v_coupon.id and status='available';
