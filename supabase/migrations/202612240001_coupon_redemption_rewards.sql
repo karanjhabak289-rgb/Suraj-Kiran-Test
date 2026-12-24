@@ -22,6 +22,11 @@ as $$
 $$;
 revoke all on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
+alter table public.admin_users enable row level security;
+grant select on public.admin_users to authenticated;
+drop policy if exists "Admins read admin roster" on public.admin_users;
+create policy "Admins read admin roster" on public.admin_users
+  for select to authenticated using (user_id = (select auth.uid()) or public.is_admin());
 
 create table if not exists public.coupon_import_batches (
   id uuid primary key default gen_random_uuid(),
