@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - website-supabase-setup
+      - feature/coupon-redemption
   pull_request:
     branches:
       - main
       - website-supabase-setup
+      - feature/coupon-redemption
 
 permissions:
   contents: read
@@ -36,6 +38,7 @@ jobs:
           node --check track-order.js
           node --check admin/admin.js
           node --check admin/config.js
+          node --check redeem-coupon.js
           node --check supabase-config.js
 
       - name: Verify custom-domain file
@@ -45,6 +48,8 @@ jobs:
 
       - name: Verify required website entry points
         run: |
+          test -f redeem-coupon.html
+          test -f redeem-coupon.js
           test -f index.html
           test -f products.html
           test -f cart.html
