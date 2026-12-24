@@ -2,7 +2,7 @@
   const cfg=window.SURAJ_SUPABASE_CONFIG, $=id=>document.getElementById(id);
   if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){$("couponLoginMessage").textContent="Supabase is not configured.";return;}
   const db=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-  let userType="all", claims=[], customers=[], couponRows=[], sessionUser=null;
+  let userType="all", claims=[], customers=[], couponRows=[], claimRedemptions={}, sessionUser=null;
   const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
   const date=v=>v?new Date(v).toLocaleString("en-IN"):"—";
@@ -39,13 +39,17 @@
     $("couponCustomers").innerHTML=rows.length?rows.map(c=>'<article class="claim-card"><div class="claim-head"><div><b>'+esc(c.full_name)+'</b><div class="claim-meta">'+esc((c.user_type||"").toUpperCase())+(c.firm_name?' · '+esc(c.firm_name):'')+'<br>WhatsApp: '+esc(c.whatsapp_number)+' · UPI: '+esc(c.upi_id)+'<br>'+c.redemptions.length+' redeemed coupon(s)</div></div><div class="claim-amount">'+money(c.redemptions.reduce((n,r)=>n+Number(r.reward_amount||0),0))+'</div></div><div class="claim-meta">'+(c.redemptions.length?'<b>Redeemed coupons:</b><br>'+c.redemptions.map(r=>esc(r.code)+' — '+money(r.reward_amount)+' — '+esc(date(r.redeemed_at))+(r.reward_claim_id?' · Included in claim':' · Not yet claimed')).join("<br>"):'No redeemed coupons yet.')+'</div></article>').join(""):'<p class="muted">No customer profiles found for this category.</p>';
   }
   async function refreshStats(){
-    const [all,available,redeemed,pending]=await Promise.all([
+    const [codes,claimRows,all,available,redeemed,pending]=await Promise.all([
+      db.from("coupon_codes").select("id,reward_amount,status"),
+      db.from("coupon_reward_claims").select("total_amount,status"),
       db.from("coupon_codes").select("id",{count:"exact",head:true}),
       db.from("coupon_codes").select("id",{count:"exact",head:true}).eq("status","available"),
       db.from("coupon_codes").select("id",{count:"exact",head:true}).eq("status","redeemed"),
       db.from("coupon_reward_claims").select("id",{count:"exact",head:true}).neq("status","reward_delivered")
     ]);
     $("couponTotal").textContent=all.count??"—";$("couponAvailable").textContent=available.count??"—";$("couponRedeemed").textContent=redeemed.count??"—";$("couponPending").textContent=pending.count??"—";
+    if(!codes.error){const rows=codes.data||[],total=rows.reduce((n,r)=>n+Number(r.reward_amount||0),0),live=rows.filter(r=>r.status==="available").reduce((n,r)=>n+Number(r.reward_amount||0),0),used=rows.filter(r=>r.status==="redeemed").reduce((n,r)=>n+Number(r.reward_amount||0),0);$("valueTotal").textContent=money(total);$("valueAvailable").textContent=money(live);$("valueRedeemed").textContent=money(used);}
+    if(!claimRows.error){const rows=claimRows.data||[],claimed=rows.reduce((n,r)=>n+Number(r.total_amount||0),0),paid=rows.filter(r=>r.status==="reward_delivered").reduce((n,r)=>n+Number(r.total_amount||0),0);$("valueClaimed").textContent=money(claimed);$("valueDelivered").textContent=money(paid);$("valuePending").textContent=money(claimed-paid);}
   }
   async function refreshClaims(){
     $("couponClaimStatus").textContent="Loading reward claims…";
@@ -56,21 +60,27 @@
     if(status==="delivered")q=q.eq("status","reward_delivered");
     const {data,error}=await q;
     if(error){$("couponClaimStatus").textContent="Could not load claims: "+error.message;return;}
-    claims=data||[];renderClaims();
-    $("couponClaimStatus").textContent=claims.length+" reward claim(s) shown.";
+    claims=data||[];claimRedemptions={};
+    if(claims.length){
+      const {data:linked,error:linkError}=await db.from("coupon_redemptions").select("id,coupon_id,reward_claim_id,reward_amount,redeemed_at").in("reward_claim_id",claims.map(c=>c.id)).order("redeemed_at",{ascending:true});
+      if(linkError){$("couponClaimStatus").textContent="Claims loaded, but coupon details could not load: "+linkError.message;return;}
+      for(const r of linked||[]){(claimRedemptions[r.reward_claim_id] ||= []).push({...r,code:couponRows.find(c=>c.id===r.coupon_id)?.code||"Coupon code unavailable"});}
+    }
+    renderClaims();$("couponClaimStatus").textContent=claims.length+" reward claim(s) shown.";
   }
   function renderClaims(){
     const term=$("claimSearch").value.trim().toLowerCase();
     const rows=claims.filter(c=>!term||[c.full_name,c.whatsapp_number,c.upi_id,c.firm_name,c.id].some(v=>String(v||"").toLowerCase().includes(term)));
     $("couponClaims").innerHTML=rows.length?rows.map(c=>{
-      const isDelivered=c.status==="reward_delivered",approved=c.status==="admin_pass"||isDelivered;
+      const isDelivered=c.status==="reward_delivered",approved=c.status==="admin_pass"||isDelivered,linked=claimRedemptions[c.id]||[];
       return '<article class="claim-card"><div class="claim-head"><div><b>'+esc(c.full_name)+'</b><div class="claim-meta">'+esc(c.user_type.toUpperCase())+(c.firm_name?' · '+esc(c.firm_name):'')+'<br>WhatsApp: '+esc(c.whatsapp_number)+' · UPI: '+esc(c.upi_id)+'<br>Claim ID: '+esc(c.id)+' · '+esc(date(c.created_at))+'<br>'+esc(c.coupon_count)+' coupon(s)</div></div><div class="claim-amount">'+money(c.total_amount)+'</div></div><p class="claim-meta">✓ Validation Pass &nbsp; '+(approved?'✓ Admin Pass':'○ Admin Pass')+' &nbsp; '+(isDelivered?'✓ Reward Delivered':'○ Reward Delivered')+'<br>Status: <b>'+esc(c.status.replaceAll("_"," ").toUpperCase())+'</b></p>'+
       (c.transaction_reference?'<p class="claim-meta">Transaction: '+esc(c.transaction_reference)+'</p>':'')+
       (c.proof_path?'<p class="claim-meta">Payment proof uploaded: '+esc(c.proof_path.split("/").pop())+'</p>':'')+
+      '<details class="claim-details"><summary>View claim details ('+linked.length+' coupons)</summary><div class="claim-meta">'+(linked.length?linked.map(r=>esc(r.code)+' — '+money(r.reward_amount)+' — '+esc(date(r.redeemed_at))).join("<br>"):"No linked coupon records found.")+'</div><b>Claim total: '+money(linked.reduce((n,r)=>n+Number(r.reward_amount||0),0))+'</b></details>'+
       (!isDelivered?'<div class="claim-ops">'+(!approved?'<button type="button" data-approve="'+esc(c.id)+'">Admin Pass</button>':'')+'<input type="text" data-txn="'+esc(c.id)+'" placeholder="UPI transaction reference" value="'+esc(c.transaction_reference||'')+'"><input type="file" data-proof="'+esc(c.id)+'" accept="image/jpeg,image/png,image/webp,application/pdf"><button type="button" data-deliver="'+esc(c.id)+'">Mark Reward Delivered</button></div>':'')+'</article>';
     }).join(""):'<p class="muted">No reward claims found.</p>';
   }
-  async function refreshAll(){await Promise.all([refreshStats(),refreshClaims(),refreshInventory()]);}
+  async function refreshAll(){await refreshInventory();await Promise.all([refreshStats(),refreshClaims()]);}
   $("couponLoginForm").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$("couponLoginMessage").textContent="Signing in…";const {data,error}=await db.auth.signInWithPassword({email:$("couponEmail").value.trim(),password:$("couponPassword").value});b.disabled=false;if(error){$("couponLoginMessage").textContent=error.message;return;}await verify(data.session);});
   $("downloadCouponTemplate").addEventListener("click",()=>{const ws=XLSX.utils.aoa_to_sheet([["Coupon Code","Reward Amount"],["SK100001",5],["SK100002",10],["SK100003",20],["SK100004",40]]);ws["!cols"]=[{wch:24},{wch:18}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Coupons");XLSX.writeFile(wb,"Suraj-Kiran-Coupon-Import-Template.xlsx");});
   $("importCoupons").addEventListener("click",async()=>{
