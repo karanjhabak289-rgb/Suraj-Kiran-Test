@@ -31,14 +31,15 @@
     $("firmName").value = data.firm_name || "";
     $("userType").dispatchEvent(new Event("change"));
   }
-  function showVerifiedForm(user) {
+  async function showVerifiedForm(user) {
     verifiedEmail = user?.email || "";
     $("email").value = verifiedEmail;
     $("email").readOnly = true;
     $("emailStep").hidden = true;
     $("couponForm").hidden = false;
-    status("Email verified. Enter your coupon code.");
-    if (user?.id) loadSavedProfile(user.id);
+    status("Email verified. Loading your saved details…");
+    if (user?.id) await loadSavedProfile(user.id);
+    status("Email verified. Enter your coupon code. Your saved details have been loaded if available.");
   }
   async function refreshWallet() {
     const { data, error } = await db.from("coupon_redemptions").select("reward_amount").is("reward_claim_id", null);
@@ -52,8 +53,8 @@
     $("claimStatus").textContent = rows.length ? "Your pending rewards are ready to claim." : "No pending rewards yet.";
   }
   db.auth.getSession().then(async ({ data, error }) => {
-    if (!error && data?.session?.user?.email_confirmed_at) {
-      showVerifiedForm(data.session.user);
+    if (!error && data?.session?.user?.id && data?.session?.user?.email) {
+      await showVerifiedForm(data.session.user);
       await refreshWallet();
     }
   });
@@ -90,7 +91,7 @@
     const { data, error } = await db.auth.verifyOtp({ email, token, type: "email" });
     $("verifyOtp").disabled = false;
     if (error) { status("Email verification failed: " + error.message); return; }
-    showVerifiedForm(data.user || { email });
+    await showVerifiedForm(data.user || { email });
     await refreshWallet();
   });
   $("userType").addEventListener("change", () => {
