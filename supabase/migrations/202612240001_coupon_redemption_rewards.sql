@@ -1,5 +1,28 @@
 -- Coupon redemption and reward management foundation.
 -- Apply only after review in the dedicated Supabase project.
+-- Minimal admin authorization foundation for the isolated coupon test project.
+-- Production already has these objects; this migration is intended for the empty test project.
+create table if not exists public.admin_users (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  role text not null default 'admin',
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.admin_users au
+    where au.user_id = (select auth.uid()) and au.role = 'admin'
+  );
+$$;
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+
 create table if not exists public.coupon_import_batches (
   id uuid primary key default gen_random_uuid(),
   source_filename text not null,
