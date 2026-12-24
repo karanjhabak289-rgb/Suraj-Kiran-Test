@@ -133,12 +133,15 @@ set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
+  v_email_confirmed_at timestamptz;
   v_coupon public.coupon_codes%rowtype;
   v_code text := upper(regexp_replace(coalesce(p_code,''), '\\s+', '', 'g'));
   v_type text := lower(trim(coalesce(p_user_type,'')));
   v_phone text := regexp_replace(coalesce(p_whatsapp_number,''), '[^0-9]', '', 'g');
 begin
-  if v_user_id is null then raise exception 'Please sign in to redeem coupons.'; end if;
+  if v_user_id is null then raise exception 'Please verify your email before redeeming coupons.'; end if;
+  select email_confirmed_at into v_email_confirmed_at from auth.users where id = v_user_id;
+  if v_email_confirmed_at is null then raise exception 'Please verify your email before redeeming coupons.'; end if;
   if length(trim(coalesce(p_full_name,''))) < 2 then raise exception 'Enter your full name.'; end if;
   if length(v_phone) < 10 or length(v_phone) > 15 then raise exception 'Enter a valid WhatsApp number.'; end if;
   if trim(coalesce(p_upi_id,'')) !~* '^[a-z0-9._-]+@[a-z0-9.-]+$' then raise exception 'Enter a valid UPI ID.'; end if;
@@ -175,12 +178,15 @@ set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
+  v_email_confirmed_at timestamptz;
   v_profile public.coupon_profiles%rowtype;
   v_total numeric(10,2);
   v_count integer;
   v_claim_id uuid;
 begin
-  if v_user_id is null then raise exception 'Please sign in to claim rewards.'; end if;
+  if v_user_id is null then raise exception 'Please verify your email before claiming rewards.'; end if;
+  select email_confirmed_at into v_email_confirmed_at from auth.users where id = v_user_id;
+  if v_email_confirmed_at is null then raise exception 'Please verify your email before claiming rewards.'; end if;
   select * into v_profile from public.coupon_profiles where user_id=v_user_id for update;
   if not found then raise exception 'Add a valid coupon before claiming your reward.'; end if;
 
