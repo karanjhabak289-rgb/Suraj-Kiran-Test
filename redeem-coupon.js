@@ -6,7 +6,7 @@
     status("Coupon redemption is temporarily unavailable. Please contact Suraj Kiran Tea.");
     return;
   }
-  const db = window.supabase.createClient(cfg.url, cfg.publishableKey, {
+  if (cfg.url === "https://lnnpyrwehapizzwkaeyk.supabase.co") {\n    status("Preview safety lock: this branch is connected to the live production database. Coupon OTP is disabled until a separate test Supabase project is configured.");\n    return;\n  }\n  const db = window.supabase.createClient(cfg.url, cfg.publishableKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   let verifiedEmail = "";
