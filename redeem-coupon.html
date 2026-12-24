@@ -54,6 +54,13 @@
         <input id="couponCode" required autocomplete="off" autocapitalize="characters" maxlength="64">
         <button id="redeemButton" class="btn btn-primary" type="submit">Redeem coupon</button>
       </form>
+      <section id="walletSection" hidden aria-live="polite" style="border:1px solid var(--line);padding:16px;margin-top:20px">
+        <h2>Your Reward Wallet</h2>
+        <p>Pending reward: <strong id="walletAmount">₹0</strong></p>
+        <p>Unclaimed coupons: <strong id="walletCount">0</strong></p>
+        <button id="claimRewards" class="btn btn-primary" type="button" disabled>Claim rewards</button>
+        <p id="claimStatus" class="footnote" role="status"></p>
+      </section>
       <p id="redeemStatus" class="redeem-status" role="status" aria-live="polite"></p>
       <p class="footnote">Your email is used to verify your account. Never share your one-time code with anyone.</p>
     </section>
