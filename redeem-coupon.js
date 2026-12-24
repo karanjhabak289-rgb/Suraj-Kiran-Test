@@ -14,6 +14,30 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   let verifiedEmail = "";
+  async function refreshWallet() {
+    const { data, error } = await db.from("coupon_redemptions").select("reward_amount").is("reward_claim_id", null);
+    if (error) { status("Coupon redeemed, but wallet could not be refreshed: " + error.message); return; }
+    const rows = data || [];
+    const total = rows.reduce((sum, row) => sum + Number(row.reward_amount || 0), 0);
+    $("walletAmount").textContent = "₹" + total.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    $("walletCount").textContent = String(rows.length);
+    $("walletSection").hidden = false;
+    $("claimRewards").disabled = rows.length === 0;
+    $("claimStatus").textContent = rows.length ? "Your pending rewards are ready to claim." : "No pending rewards yet.";
+  }
+  $("claimRewards").addEventListener("click", async () => {
+    const button = $("claimRewards");
+    button.disabled = true;
+    $("claimStatus").textContent = "Submitting your reward claim…";
+    const { data, error } = await db.rpc("claim_coupon_rewards");
+    if (error) {
+      $("claimStatus").textContent = "Could not submit claim: " + error.message;
+      await refreshWallet();
+      return;
+    }
+    $("claimStatus").textContent = "Reward claim submitted. Claim ID: " + data.claim_id + ". Amount: ₹" + Number(data.amount).toLocaleString("en-IN") + ". Our team will review it.";
+    await refreshWallet();
+  });
   $("sendOtp").addEventListener("click", async () => {
     const email = $("email").value.trim().toLowerCase();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status("Enter a valid email address."); return; }
@@ -39,6 +63,7 @@
     $("emailStep").hidden = true;
     $("couponForm").hidden = false;
     status("Email verified. You can now redeem your coupon.");
+    await refreshWallet();
   });
   $("userType").addEventListener("change", () => {
     const needsFirm = ["retailer", "distributor"].includes($("userType").value);
@@ -67,5 +92,6 @@
     }
     $("couponForm").reset();
     status("Coupon redeemed successfully. Reward amount: ₹" + Number(data.amount).toLocaleString("en-IN") + ". Your reward has been added to your wallet.");
+    await refreshWallet();
   });
 })();
