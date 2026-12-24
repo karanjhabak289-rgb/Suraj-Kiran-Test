@@ -163,7 +163,7 @@ declare
   v_user_id uuid := auth.uid();
   v_email_confirmed_at timestamptz;
   v_coupon public.coupon_codes%rowtype;
-  v_code text := upper(regexp_replace(coalesce(p_code,''), '\\s+', '', 'g'));
+  v_code text := upper(regexp_replace(coalesce(p_code,''), '[[:space:]]+', '', 'g'));
   v_type text := lower(trim(coalesce(p_user_type,'')));
   v_phone text := regexp_replace(coalesce(p_whatsapp_number,''), '[^0-9]', '', 'g');
 begin
