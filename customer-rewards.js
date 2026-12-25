@@ -19,7 +19,7 @@
  }
  byId("rewardsEmailForm").addEventListener("submit",async e=>{
   e.preventDefault();const btn=byId("rewardsSendLink"),email=byId("rewardsEmail").value.trim().toLowerCase();btn.disabled=true;message.textContent="Sending verification code…";
-  const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
+  const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:"https://karanjhabak289-rgb.github.io/Suraj-Kiran-Test/my-rewards.html?auth_flow=rewards"}});
   if(error){btn.disabled=false;message.textContent=error.message.includes("User not found")?"This email is not registered yet. Please use the email you used when redeeming your coupons.":"Could not send the code: "+error.message;return;}
   byId("rewardsOtpArea").hidden=false;byId("rewardsOtp").required=true;message.textContent="A 6-digit code has been sent. Enter it below to securely open your rewards.";
   btn.textContent="Resend code";btn.disabled=false;
