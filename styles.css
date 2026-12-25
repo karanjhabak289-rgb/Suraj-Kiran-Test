@@ -1228,3 +1228,17 @@ p {
 #accountCard .panel{padding:16px;border:1px solid var(--line);border-radius:12px}
 #accountCard .text-link{display:inline-block;margin:8px 0}
 #accountCard button+button{margin-left:8px}
+
+
+/* Reward wallet checkout — balanced, responsive card and correctly aligned checkbox. */
+.sk-wallet-card{display:block;width:100%;box-sizing:border-box;margin:18px 0;padding:22px 24px;border:1px solid #dfe7dc;border-radius:16px;background:linear-gradient(135deg,#f8fbf5 0%,#fff 100%);box-shadow:0 8px 24px rgba(28,58,37,.05)}
+.sk-wallet-toggle{display:flex!important;align-items:center;justify-content:flex-start;gap:13px;width:100%;margin:0!important;padding:0;color:#1d3d2b!important;font:inherit!important;letter-spacing:normal!important;text-transform:none!important;cursor:pointer}
+.sk-wallet-toggle input[type=checkbox]{appearance:auto!important;-webkit-appearance:checkbox!important;display:block!important;flex:0 0 19px;width:19px!important;height:19px!important;min-width:19px;margin:0!important;padding:0!important;accent-color:#244b36;cursor:pointer}
+.sk-wallet-toggle-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sk-wallet-toggle-copy strong{font:700 14px Montserrat,sans-serif;color:#1e432f}
+.sk-wallet-toggle-copy small{font:400 13px/1.5 Inter,sans-serif;color:#68736b}
+.sk-wallet-balance{margin:18px 0 7px!important;color:#536158;font-size:14px}
+.sk-wallet-balance strong{color:#1e432f}
+.sk-wallet-preview{margin:0!important;padding:12px 14px;border-radius:10px;background:#eef4eb;color:#31563b;font-size:13px;line-height:1.6}
+.sk-wallet-link{display:inline-block;margin-top:13px;color:#315a3c;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:560px){.sk-wallet-card{padding:18px}.sk-wallet-toggle{align-items:flex-start}.sk-wallet-toggle input[type=checkbox]{margin-top:2px!important}}
