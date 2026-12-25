@@ -6,16 +6,36 @@
  const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
  const date=v=>v?new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
- const statusInfo=s=>s==="reward_delivered"?{label:"Payment completed",step:3}:s==="admin_pass"?{label:"Approved · awaiting payment",step:2}:{label:"Under verification",step:1};
+ function couponState(row){
+  const claim=row.coupon_reward_claims;
+  if(row.reward_claim_id){
+   const status=claim?.status;
+   if(status==="reward_delivered")return {label:"Payment completed",detail:"Reward claim paid."};
+   if(status==="admin_pass")return {label:"Approved · awaiting payment",detail:"Your cash reward claim has been approved."};
+   return {label:"Under verification",detail:"Reward claim submitted: "+money(row.reward_amount)+"."};
+  }
+  const remaining=Math.max(0,Number(row.reward_amount||0)-Number(row.wallet_spent_amount||0));
+  if(remaining>0)return {label:"Available to use",detail:"This coupon is ready for an order. Available balance: "+money(remaining)+"."};
+  return {label:"Used on orders",detail:"This coupon reward has been fully used on orders."};
+ }
  async function loadRewards(user){
   auth.hidden=true;content.hidden=false;byId("rewardsSignedIn").textContent="Signed in as "+user.email;
-  list.innerHTML='<div class="rewards-panel">Loading your reward claims…</div>';
-  const {data:claims,error}=await db.from("coupon_reward_claims").select("id,total_amount,coupon_count,status,created_at,admin_approved_at,delivered_at").eq("user_id",user.id).order("created_at",{ascending:false});
-  if(error){list.innerHTML='<div class="rewards-panel"><b>We could not load your rewards.</b><p class="rewards-message">'+esc(error.message)+'</p></div>';return;}
-  const rows=claims||[],claimed=rows.reduce((n,r)=>n+Number(r.total_amount||0),0),paid=rows.filter(r=>r.status==="reward_delivered").reduce((n,r)=>n+Number(r.total_amount||0),0);
-  byId("rewardsClaimed").textContent=money(claimed);byId("rewardsPaid").textContent=money(paid);byId("rewardsPending").textContent=money(claimed-paid);
-  if(!rows.length){list.innerHTML='<div class="rewards-panel rewards-empty"><span class="eyebrow">WELCOME</span><h2>No reward claims yet</h2><p class="rewards-message">When you redeem coupons and submit a reward claim, its progress will appear here.</p><a class="btn btn-primary" href="products.html">Explore Our Teas</a></div>';return;}
-  list.innerHTML='<h2>Your reward claims</h2>'+rows.map(r=>{const info=statusInfo(r.status),steps=["Claim submitted","Approved","Payment completed"];return '<article class="reward-claim"><div class="reward-claim-head"><div><b>Reward claim</b><div class="reward-claim-meta">Claim date: '+esc(date(r.created_at))+'<br>'+esc(r.coupon_count)+' coupon(s)</div></div><div><div class="reward-claim-amount">'+money(r.total_amount)+'</div><span class="reward-status">'+esc(info.label)+'</span></div></div><div class="reward-steps">'+steps.map((s,i)=>'<span class="reward-step '+(i<info.step?'done':'')+'">'+(i<info.step?'✓ ':'')+s+'</span>').join("")+'</div></article>';}).join("");
+  list.innerHTML='<div class="rewards-panel">Loading your redeemed coupons…</div>';
+  const {data:rows,error}=await db.from("coupon_redemptions").select("id,reward_amount,wallet_spent_amount,reward_claim_id,redeemed_at,coupon_codes(code),coupon_reward_claims(status)").eq("user_id",user.id).order("redeemed_at",{ascending:false});
+  if(error){list.innerHTML='<div class="rewards-panel"><b>We could not load your redeemed coupons.</b><p class="rewards-message">'+esc(error.message)+'</p></div>';return;}
+  const coupons=rows||[];
+  const available=coupons.filter(r=>!r.reward_claim_id).reduce((n,r)=>n+Math.max(0,Number(r.reward_amount||0)-Number(r.wallet_spent_amount||0)),0);
+  const used=coupons.reduce((n,r)=>n+Number(r.wallet_spent_amount||0),0);
+  const submitted=coupons.filter(r=>r.reward_claim_id).reduce((n,r)=>n+Number(r.reward_amount||0),0);
+  byId("rewardsAvailable").textContent=money(available);
+  byId("rewardsUsed").textContent=money(used);
+  byId("rewardsClaimed").textContent=money(submitted);
+  byId("rewardsCount").textContent=coupons.length+" redeemed coupon(s) · "+coupons.filter(r=>!r.reward_claim_id&&Number(r.reward_amount||0)>Number(r.wallet_spent_amount||0)).length+" available";
+  if(!coupons.length){list.innerHTML='<div class="rewards-panel rewards-empty"><h2>No redeemed coupons yet</h2><p class="rewards-message">Your redeemed coupons and wallet balances will appear here.</p><a class="btn btn-primary" href="redeem-coupon.html">Redeem a coupon</a></div>';return;}
+  list.innerHTML='<div class="rewards-coupon-list">'+coupons.map(row=>{
+   const state=couponState(row),code=row.coupon_codes?.code||"Coupon";
+   return '<article class="reward-coupon"><div class="reward-coupon-main"><div><h3>Coupon: '+esc(code)+'</h3><p class="reward-coupon-date">Redeemed: '+esc(date(row.redeemed_at))+'</p></div><div class="reward-coupon-value">'+money(row.reward_amount)+'</div></div><div class="reward-coupon-foot"><span class="reward-status '+(state.label==="Available to use"?"is-available":"")+'">'+esc(state.label)+'</span><p>'+esc(state.detail)+'</p></div></article>';
+  }).join("")+'</div>';
  }
  byId("rewardsEmailForm").addEventListener("submit",async e=>{
   e.preventDefault();const btn=byId("rewardsSendLink"),email=byId("rewardsEmail").value.trim().toLowerCase();btn.disabled=true;message.textContent="Sending verification code…";
@@ -26,7 +46,7 @@
  });
  byId("rewardsVerifyOtp").addEventListener("click",async()=>{
   const email=byId("rewardsEmail").value.trim().toLowerCase(),token=byId("rewardsOtp").value.trim(),btn=byId("rewardsVerifyOtp");
-  if(!/^\d{6}$/.test(token)){message.textContent="Please enter the 6-digit code from your email.";return;}
+  if(!/^\\d{6}$/.test(token)){message.textContent="Please enter the 6-digit code from your email.";return;}
   btn.disabled=true;message.textContent="Verifying your code…";
   const {data,error}=await db.auth.verifyOtp({email,token,type:"email"});
   if(error){btn.disabled=false;message.textContent="Code verification failed: "+error.message;return;}
