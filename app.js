@@ -1021,7 +1021,12 @@ function renderCart() {
   const totalElement = document.getElementById("cartTotal");
 
   if (totalElement) {
-    const walletDiscount=Math.min(Number(window.SURAJ_WALLET_DISCOUNT)||0,summary.total);\n    totalElement.textContent = rupees(Math.max(0,summary.total-walletDiscount) + (summary.lines.length ? COD_CHARGE : 0));\n    const walletDiscountRow=document.getElementById("walletDiscountRow");\n    const walletDiscountElement=document.getElementById("walletDiscountAmount");\n    if(walletDiscountElement) walletDiscountElement.textContent="- "+rupees(walletDiscount);\n    if(walletDiscountRow) walletDiscountRow.hidden=walletDiscount<=0;
+    const walletDiscount=Math.min(Number(window.SURAJ_WALLET_DISCOUNT)||0,summary.total);
+    totalElement.textContent = rupees(Math.max(0,summary.total-walletDiscount) + (summary.lines.length ? COD_CHARGE : 0));
+    const walletDiscountRow=document.getElementById("walletDiscountRow");
+    const walletDiscountElement=document.getElementById("walletDiscountAmount");
+    if(walletDiscountElement) walletDiscountElement.textContent="- "+rupees(walletDiscount);
+    if(walletDiscountRow) walletDiscountRow.hidden=walletDiscount<=0;
   const subtotalElement = document.getElementById("cartSubtotal");
   if (subtotalElement) subtotalElement.textContent = rupees(summary.originalTotal);
   const discountedSubtotalElement = document.getElementById("discountedCartSubtotal");
@@ -1188,7 +1193,8 @@ function ensureCheckout(hasItems) {
       const placedDiscount = summary.discountTotal;
       const placedNetSubtotal = summary.total;
       const placedCodCharge = COD_CHARGE;
-      const placedWalletDiscount = walletDiscountAmount;\n      const placedTotal = Math.max(0, placedNetSubtotal - placedWalletDiscount) + placedCodCharge;
+      const placedWalletDiscount = walletDiscountAmount;
+      const placedTotal = Math.max(0, placedNetSubtotal - placedWalletDiscount) + placedCodCharge;
       localStorage.removeItem(CART_KEY);
       updateCount();
       renderCart();
@@ -1205,7 +1211,11 @@ function ensureCheckout(hasItems) {
       const discountedSubtotalElement = document.getElementById("discountedCartSubtotal");
       if (discountedSubtotalElement) discountedSubtotalElement.textContent = rupees(placedNetSubtotal);
       if (codElement) codElement.textContent = rupees(placedCodCharge);
-      if (totalElement) totalElement.textContent = rupees(placedTotal);\n      const walletDiscountRow=document.getElementById("walletDiscountRow");\n      const walletDiscountElement=document.getElementById("walletDiscountAmount");\n      if(walletDiscountElement) walletDiscountElement.textContent="- "+rupees(placedWalletDiscount);\n      if(walletDiscountRow) walletDiscountRow.hidden=placedWalletDiscount<=0;
+      if (totalElement) totalElement.textContent = rupees(placedTotal);
+      const walletDiscountRow=document.getElementById("walletDiscountRow");
+      const walletDiscountElement=document.getElementById("walletDiscountAmount");
+      if(walletDiscountElement) walletDiscountElement.textContent="- "+rupees(placedWalletDiscount);
+      if(walletDiscountRow) walletDiscountRow.hidden=placedWalletDiscount<=0;
       const cartItemsElement = document.getElementById("cartItems");
       const summaryElement = document.querySelector(".summary");
       if (cartItemsElement) cartItemsElement.hidden = true;
