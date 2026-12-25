@@ -1021,7 +1021,7 @@ function renderCart() {
   const totalElement = document.getElementById("cartTotal");
 
   if (totalElement) {
-    totalElement.textContent = rupees(summary.total + (summary.lines.length ? COD_CHARGE : 0));
+    const walletDiscount=Math.min(Number(window.SURAJ_WALLET_DISCOUNT)||0,summary.total);\n    totalElement.textContent = rupees(Math.max(0,summary.total-walletDiscount) + (summary.lines.length ? COD_CHARGE : 0));\n    const walletDiscountRow=document.getElementById("walletDiscountRow");\n    const walletDiscountElement=document.getElementById("walletDiscountAmount");\n    if(walletDiscountElement) walletDiscountElement.textContent="- "+rupees(walletDiscount);\n    if(walletDiscountRow) walletDiscountRow.hidden=walletDiscount<=0;
   const subtotalElement = document.getElementById("cartSubtotal");
   if (subtotalElement) subtotalElement.textContent = rupees(summary.originalTotal);
   const discountedSubtotalElement = document.getElementById("discountedCartSubtotal");
@@ -1054,6 +1054,17 @@ function ensureCheckout(hasItems) {
         <label>Full Name<input id="customerName" type="text" required maxlength="100" autocomplete="name" placeholder="Your full name"></label>
         <label>Mobile Number<input id="customerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
         <label>Email Address<input id="customerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+        <div class="wallet-checkout-box" style="border:1px solid #d8dfd2;padding:16px;border-radius:10px;margin:18px 0">
+          <h3 style="margin:0 0 10px;color:#173f2c">Use Suraj Wallet</h3>
+          <p class="small muted">Verify the email linked to your Suraj Wallet, then apply one unused redeemed coupon.</p>
+          <button type="button" class="btn btn-ghost" id="skWalletSendOtp">Send email verification code</button>
+          <label class="small" style="margin-top:10px">6-digit verification code<input id="skWalletOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Enter OTP"></label>
+          <button type="button" class="btn btn-ghost" id="skWalletVerifyOtp">Verify email</button>
+          <p id="skWalletAuthMessage" class="small muted" role="status" aria-live="polite"></p>
+          <label class="small" style="margin-top:10px">Redeemed coupon code<input id="skWalletCouponCode" type="text" maxlength="64" autocomplete="off" placeholder="Enter your coupon code"></label>
+          <button type="button" class="btn btn-primary" id="skWalletApply">Apply coupon</button>
+          <p id="skWalletCouponMessage" class="small muted" role="status" aria-live="polite"></p>
+        </div>
         <label>Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
         <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
         <label class="small"><input id="saveCustomerDetails" type="checkbox"> Save my details on this device for my next order</label>
@@ -1086,6 +1097,52 @@ function ensureCheckout(hasItems) {
       return;
     }
     const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+    let walletCouponApplied = null;
+    let walletDiscountAmount = 0;
+    const walletAuthMessage = checkout.querySelector("#skWalletAuthMessage");
+    const walletCouponMessage = checkout.querySelector("#skWalletCouponMessage");
+    const walletEmail = () => checkout.querySelector("#customerEmail").value.trim().toLowerCase();
+    const walletSessionMatchesEmail = async () => {
+      const {data,error}=await db.auth.getSession();
+      const user=data?.session?.user;
+      return !error && user?.email?.toLowerCase()===walletEmail() && !!user?.email_confirmed_at;
+    };
+    checkout.querySelector("#skWalletSendOtp").addEventListener("click", async () => {
+      const email=walletEmail();
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){walletAuthMessage.textContent="Enter a valid email address first.";return;}
+      const b=checkout.querySelector("#skWalletSendOtp"); b.disabled=true;
+      walletAuthMessage.textContent="Sending verification code…";
+      const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:"https://surajkiran.in/cart.html?wallet_checkout=1"}});
+      b.disabled=false;
+      walletAuthMessage.textContent=error?"Could not send the code: "+error.message:"A 6-digit code has been sent. Check your inbox and spam folder.";
+    });
+    checkout.querySelector("#skWalletVerifyOtp").addEventListener("click", async () => {
+      const email=walletEmail(), token=checkout.querySelector("#skWalletOtp").value.trim();
+      if(!email||!/^\\d{6}$/.test(token)){walletAuthMessage.textContent="Enter your email and 6-digit code.";return;}
+      const b=checkout.querySelector("#skWalletVerifyOtp"); b.disabled=true;
+      const {data,error}=await db.auth.verifyOtp({email,token,type:"email"});
+      b.disabled=false;
+      if(error||!data?.user){walletAuthMessage.textContent="Verification failed: "+(error?.message||"Please try again.");return;}
+      walletAuthMessage.textContent="Email verified. You can now apply your Suraj Wallet coupon.";
+    });
+    checkout.querySelector("#skWalletCouponCode").addEventListener("input", () => {
+      walletCouponApplied=null; walletDiscountAmount=0; window.SURAJ_WALLET_DISCOUNT=0;
+      walletCouponMessage.textContent="Coupon changed. Apply it again to verify.";
+      renderCart();
+    });
+    checkout.querySelector("#skWalletApply").addEventListener("click", async () => {
+      const code=checkout.querySelector("#skWalletCouponCode").value.trim().toUpperCase();
+      if(!code){walletCouponMessage.textContent="Enter a coupon code.";return;}
+      if(!(await walletSessionMatchesEmail())){walletCouponMessage.textContent="Verify the same email address linked to this coupon first.";return;}
+      const b=checkout.querySelector("#skWalletApply"); b.disabled=true;
+      walletCouponMessage.textContent="Checking your Suraj Wallet…";
+      const {data,error}=await db.rpc("validate_wallet_coupon",{p_code:code});
+      b.disabled=false;
+      if(error||!data?.valid){walletCouponApplied=null;walletDiscountAmount=0;window.SURAJ_WALLET_DISCOUNT=0;walletCouponMessage.textContent=error?.message||data?.message||"Coupon is not available.";renderCart();return;}
+      walletCouponApplied=code; walletDiscountAmount=Number(data.amount)||0; window.SURAJ_WALLET_DISCOUNT=walletDiscountAmount;
+      walletCouponMessage.textContent="Coupon approved. Discount: "+rupees(walletDiscountAmount)+". COD charge remains ₹40.";
+      renderCart();
+    });
 
     form.addEventListener("submit", async event => {
       event.preventDefault();
@@ -1104,10 +1161,16 @@ function ensureCheckout(hasItems) {
       button.disabled = true;
       button.textContent = "Placing order…";
       message.textContent = "Please wait while we securely save your order.";
+      if(walletCouponApplied && !(await walletSessionMatchesEmail())){
+        button.disabled=false; button.textContent="Place Order";
+        message.textContent="Your Suraj Wallet email session does not match this order email. Please verify again.";
+        return;
+      }
       const items = summary.lines.map(line => ({slug:line.product.id, grams:line.grams, quantity:line.qty}));
       const {data,error} = await db.rpc("create_guest_customer_order", {
         p_customer_name:name, p_phone:mobile, p_customer_email:email,
-        p_full_address:address, p_postal_code:pin, p_items:items
+        p_full_address:address, p_postal_code:pin, p_items:items,
+        p_wallet_coupon_code:walletCouponApplied
       });
       button.disabled = false;
       button.textContent = "Place Order";
@@ -1125,7 +1188,7 @@ function ensureCheckout(hasItems) {
       const placedDiscount = summary.discountTotal;
       const placedNetSubtotal = summary.total;
       const placedCodCharge = COD_CHARGE;
-      const placedTotal = placedNetSubtotal + placedCodCharge;
+      const placedWalletDiscount = walletDiscountAmount;\n      const placedTotal = Math.max(0, placedNetSubtotal - placedWalletDiscount) + placedCodCharge;
       localStorage.removeItem(CART_KEY);
       updateCount();
       renderCart();
@@ -1142,7 +1205,7 @@ function ensureCheckout(hasItems) {
       const discountedSubtotalElement = document.getElementById("discountedCartSubtotal");
       if (discountedSubtotalElement) discountedSubtotalElement.textContent = rupees(placedNetSubtotal);
       if (codElement) codElement.textContent = rupees(placedCodCharge);
-      if (totalElement) totalElement.textContent = rupees(placedTotal);
+      if (totalElement) totalElement.textContent = rupees(placedTotal);\n      const walletDiscountRow=document.getElementById("walletDiscountRow");\n      const walletDiscountElement=document.getElementById("walletDiscountAmount");\n      if(walletDiscountElement) walletDiscountElement.textContent="- "+rupees(placedWalletDiscount);\n      if(walletDiscountRow) walletDiscountRow.hidden=placedWalletDiscount<=0;
       const cartItemsElement = document.getElementById("cartItems");
       const summaryElement = document.querySelector(".summary");
       if (cartItemsElement) cartItemsElement.hidden = true;
