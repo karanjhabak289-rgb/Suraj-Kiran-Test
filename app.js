@@ -1109,7 +1109,7 @@ function ensureCheckout(hasItems) {
     };
     checkout.querySelector("#skWalletSendOtp").addEventListener("click", async () => {
       const email=walletEmail();
-      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){walletAuthMessage.textContent="Enter a valid email address first.";return;}
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){walletAuthMessage.textContent="Enter a valid email address first.";return;}
       const b=checkout.querySelector("#skWalletSendOtp"); b.disabled=true;
       walletAuthMessage.textContent="Sending verification code…";
       const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:"https://surajkiran.in/cart.html?wallet_checkout=1"}});
@@ -1118,7 +1118,7 @@ function ensureCheckout(hasItems) {
     });
     checkout.querySelector("#skWalletVerifyOtp").addEventListener("click", async () => {
       const email=walletEmail(), token=checkout.querySelector("#skWalletOtp").value.trim();
-      if(!email||!/^\\d{6}$/.test(token)){walletAuthMessage.textContent="Enter your email and 6-digit code.";return;}
+      if(!email||!/^\d{6}$/.test(token)){walletAuthMessage.textContent="Enter your email and 6-digit code.";return;}
       const b=checkout.querySelector("#skWalletVerifyOtp"); b.disabled=true;
       const {data,error}=await db.auth.verifyOtp({email,token,type:"email"});
       b.disabled=false;
