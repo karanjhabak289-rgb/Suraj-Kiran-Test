@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,follow">
+<title>My Rewards | Suraj Kiran Tea</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<style>
+.rewards-page{min-height:65vh;padding:56px 0 90px}.rewards-wrap{max-width:960px;margin:auto}.rewards-panel{background:#fff;border:1px solid var(--line);padding:clamp(20px,4vw,38px);margin:22px 0}.rewards-auth{max-width:540px}.rewards-auth label{display:block;font-weight:600;margin:18px 0 8px}.rewards-auth input{box-sizing:border-box;width:100%;padding:14px;border:1px solid var(--line);margin-top:7px}.rewards-message{font-size:14px;color:var(--muted);line-height:1.6}.rewards-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}.rewards-stat{padding:18px;border:1px solid var(--line);background:#fcfaf4}.rewards-stat span{display:block;color:var(--muted);font-size:13px}.rewards-stat strong{display:block;color:var(--green);font-size:26px;margin-top:6px}.reward-claim{background:#fff;border:1px solid var(--line);padding:20px;margin:14px 0}.reward-claim-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}.reward-claim-amount{font-size:24px;font-weight:800;color:var(--green)}.reward-claim-meta{font-size:13px;color:var(--muted);line-height:1.8;margin-top:8px}.reward-status{display:inline-block;border-radius:30px;padding:7px 12px;background:#f2f4ee;color:var(--green);font-size:12px;font-weight:700}.reward-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.reward-step{font-size:12px;border:1px solid var(--line);padding:7px 10px;border-radius:20px;color:var(--muted)}.reward-step.done{background:#edf5ed;border-color:#b8d2bb;color:var(--green)}.rewards-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.rewards-toolbar button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:30px;padding:11px 18px;font-weight:700;cursor:pointer}.rewards-empty{text-align:center;padding:30px 10px}@media(max-width:620px){.rewards-page{padding:28px 0 60px}.rewards-wrap>h1{font-size:42px!important}.rewards-stats{grid-template-columns:1fr}.rewards-stat strong{font-size:24px}}
+
+.rewards-auth{box-shadow:0 16px 45px rgba(25,45,28,.08);border-radius:18px}.rewards-auth input{border-radius:10px;font:inherit}.rewards-auth .btn{border-radius:999px}.rewards-page .eyebrow{letter-spacing:.14em}.rewards-stat{border-radius:14px}.reward-claim{border-radius:16px;box-shadow:0 8px 26px rgba(20,40,25,.04)}
+
+/* My Rewards page refinement */
+.rewards-page{background:linear-gradient(180deg,#f5f7f0 0%,#fbfaf6 44%,#fff 100%);padding:54px 0 92px}
+.rewards-wrap{max-width:1040px}
+.rewards-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:16px 0 34px}
+.rewards-hero-copy{max-width:650px}
+.rewards-hero h1{font-family:'Playfair Display',serif;line-height:1.04;letter-spacing:-1.8px;margin:10px 0 14px;color:#183c2a}
+.rewards-hero p{font-size:16px;line-height:1.7;color:#667267;margin:0}
+.rewards-hero-mark{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:#e7eee3;color:#244b34;font-size:48px;flex:0 0 auto}
+.rewards-panel{border:1px solid #e5e9df;border-radius:22px;box-shadow:0 16px 48px rgba(27,54,35,.07);padding:clamp(24px,4vw,42px);background:#fff}
+.rewards-auth{max-width:650px;margin:0}
+.rewards-auth h2{font-family:'Montserrat',sans-serif;color:#1f3e2c;font-size:24px;margin:0 0 10px}
+.rewards-auth label{color:#263d2e;font-size:14px}
+.rewards-auth input{border-radius:12px;background:#fff;font:inherit;font-size:15px;margin-top:8px;padding:15px 16px}
+.rewards-auth input:focus{outline:3px solid rgba(49,99,63,.14);border-color:#356a43}
+.rewards-auth .btn{border-radius:12px;min-height:48px;font-weight:700}
+#rewardsOtpArea{margin-top:18px;padding:18px;border-radius:16px;background:#f4f7f1;border:1px solid #e4ebdf}
+#rewardsOtp{letter-spacing:8px;text-align:center;font-size:22px;font-weight:700;max-width:100%}
+.rewards-message{min-height:20px;margin:14px 0 0}
+.rewards-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rewards-toolbar button{border:1px solid #dce4d8;border-radius:999px;background:#fff;color:#284a33;padding:11px 18px;font-weight:700;cursor:pointer}
+.rewards-stats{gap:16px;margin:22px 0 36px}
+.rewards-stat{border-radius:18px;padding:22px;background:#fff;border:1px solid #e7e9e2;box-shadow:0 8px 28px rgba(27,54,35,.045)}
+.rewards-stat strong{font-family:'Montserrat',sans-serif;font-size:30px}
+.reward-claim{border:1px solid #e6e9e2;border-radius:18px;padding:24px;margin:16px 0;box-shadow:0 8px 28px rgba(27,54,35,.04)}
+.reward-claim-amount{font-family:'Montserrat',sans-serif;font-size:27px}
+.reward-status{border-radius:999px;padding:8px 12px;background:#eef4e9;color:#315a39;display:inline-block;font-size:12px;font-weight:700;margin-top:8px}
+.reward-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:24px}
+.reward-step{font-size:12px;color:#8a9288;border-top:3px solid #e5e9e2;padding-top:10px}
+.reward-step.done{border-color:#4e7a4d;color:#315a39;font-weight:700}
+.rewards-empty{text-align:center;padding:42px 24px}
+@media(max-width:650px){.rewards-page{padding:32px 0 64px}.rewards-hero{align-items:flex-start}.rewards-hero-mark{width:70px;height:70px;font-size:32px}.rewards-stats{grid-template-columns:1fr 1fr}.rewards-stat:last-child{grid-column:1/-1}.reward-claim{padding:18px}.reward-steps{grid-template-columns:1fr;gap:8px}.reward-step{padding-top:8px}}
+
+</style>
+</head>
+<body data-page="rewards">
+<header class="site-header"><div class="container nav">
+<button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
+<a class="brand" href="/"><img src="Logo.png" alt="Suraj Kiran" decoding="async"></a>
+<nav id="mainNav"><a href="/">Home</a><a href="products.html">Our Teas</a><a href="about.html">About Us</a><a href="contact.html">Contact</a></nav>
+<div class="nav-actions"><a class="cart-link" href="cart.html">Bag <span id="cartCount">0</span></a></div>
+</div></header>
+<main class="rewards-page"><div class="container rewards-wrap">
+<span class="eyebrow">YOUR REWARDS</span><h1 style="font-size:clamp(40px,6vw,64px)">My Rewards.</h1>
+<p class="rewards-message">Track your coupon reward claims, approval and payment status.</p>
+<section id="rewardsAuth" class="rewards-panel rewards-auth">
+<h2>Sign in to view your rewards</h2>
+<p class="rewards-message">Enter the same email address linked to your coupon claims. We’ll email you a 6-digit verification code.</p>
+<form id="rewardsEmailForm"><label for="rewardsEmail">Email address</label><input id="rewardsEmail" type="email" autocomplete="email" required placeholder="you@example.com"><button class="btn btn-primary full" id="rewardsSendLink" type="submit" style="margin-top:18px">Send verification code</button><div id="rewardsOtpArea" hidden><label for="rewardsOtp">6-digit verification code</label><input id="rewardsOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter 6-digit code"><button class="btn btn-primary full" id="rewardsVerifyOtp" type="button" style="margin-top:12px">Verify and view rewards</button></div></form>
+<p id="rewardsAuthMessage" class="rewards-message" role="status" aria-live="polite"></p>
+</section>
+<section id="rewardsContent" hidden>
+<div class="rewards-toolbar"><p id="rewardsSignedIn" class="rewards-message"></p><button id="rewardsSignOut" type="button">Sign out</button></div>
+<div class="rewards-stats"><div class="rewards-stat"><span>Total claimed</span><strong id="rewardsClaimed">₹0</strong></div><div class="rewards-stat"><span>Payment completed</span><strong id="rewardsPaid">₹0</strong></div><div class="rewards-stat"><span>Awaiting payment</span><strong id="rewardsPending">₹0</strong></div></div>
+<div id="rewardsList" aria-live="polite"></div>
+</section>
+</div></main>
+<footer class="footer"><div class="container footer-grid">
+<div><a class="brand brand-light" href="/"><img src="Logo.png" alt="Suraj Kiran" loading="lazy" decoding="async"></a><p>Premium tea for everyday moments.</p></div>
+<div><h4>Explore</h4><a href="products.html">Our Teas</a><a href="about.html">About Us</a><a href="contact.html">Contact</a></div>
+<div><h4>Account</h4><a href="my-rewards.html">My Rewards</a><a href="cart.html">Shopping Bag</a></div>
+<div><h4>Connect</h4><a href="mailto:info@surajkiran.in">Email</a></div>
+</div><div class="container footer-bottom">© 2026 Suraj Kiran. All Rights Reserved.</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="app.js?v=31"></script><script src="customer-rewards.js?v=1"></script>
+</body></html>
