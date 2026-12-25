@@ -2,7 +2,7 @@
  const cfg=window.SURAJ_SUPABASE_CONFIG,byId=id=>document.getElementById(id);
  const auth=byId("rewardsAuth"),content=byId("rewardsContent"),message=byId("rewardsAuthMessage"),list=byId("rewardsList");
  if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){message.textContent="Rewards are temporarily unavailable. Please try again later.";return;}
- const db=window.SURAJ_DB||(window.SURAJ_DB=window.supabase.createClient(cfg.url,cfg.publishableKey));
+ const db=window.SURAJ_DB||(window.SURAJ_DB=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}));
  const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
  const date=v=>v?new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
@@ -19,7 +19,7 @@
  }
  byId("rewardsEmailForm").addEventListener("submit",async e=>{
   e.preventDefault();const btn=byId("rewardsSendLink"),email=byId("rewardsEmail").value.trim().toLowerCase();btn.disabled=true;message.textContent="Sending verification code…";
-  const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+  const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
   if(error){btn.disabled=false;message.textContent=error.message.includes("User not found")?"This email is not registered yet. Please use the email you used when redeeming your coupons.":"Could not send the code: "+error.message;return;}
   byId("rewardsOtpArea").hidden=false;byId("rewardsOtp").required=true;message.textContent="A 6-digit code has been sent. Enter it below to securely open your rewards.";
   btn.textContent="Resend code";btn.disabled=false;
