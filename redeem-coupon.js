@@ -42,12 +42,12 @@
     status("Email verified. Enter your coupon code. Your saved details have been loaded if available.");
   }
   async function refreshWallet() {
-    const { data, error } = await db.from("coupon_redemptions").select("reward_amount").is("reward_claim_id", null);
+    const { data, error } = await db.from("coupon_redemptions").select("reward_amount,wallet_spent_amount").is("reward_claim_id", null);
     if (error) { status("Coupon redeemed, but wallet could not be refreshed: " + error.message); return; }
     const rows = data || [];
-    const total = rows.reduce((sum, row) => sum + Number(row.reward_amount || 0), 0);
+    const total = rows.reduce((sum, row) => sum + Math.max(0, Number(row.reward_amount || 0) - Number(row.wallet_spent_amount || 0)), 0);
     $("walletAmount").textContent = "₹" + total.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-    $("walletCount").textContent = String(rows.length);
+    $("walletCount").textContent = String(rows.filter(row => Number(row.reward_amount || 0) > Number(row.wallet_spent_amount || 0)).length);
     $("walletSection").hidden = false;
     $("claimRewards").disabled = rows.length === 0;
     $("claimStatus").textContent = rows.length ? "Your pending rewards are ready to claim." : "No pending rewards yet.";
