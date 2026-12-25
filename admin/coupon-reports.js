@@ -5,6 +5,7 @@
  let reportView=new URLSearchParams(location.search).get("view")==="claims"?"claims":"customers",userType="all",profiles=[],redemptions=[],coupons=[],claims=[],claimItems={};
  const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+ const phone=v=>{const d=String(v||"").replace(/\D/g,"");return d?(d.startsWith("91")?"+91 "+d.slice(2):"+91 "+d):"—";};
  const date=v=>v?new Date(v).toLocaleString("en-IN"):"—";
  function setPressed(selector,key,value){document.querySelectorAll(selector).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset[key]===value)));}
  async function init(){
@@ -29,23 +30,23 @@
  }
  function filteredProfiles(){
   const term=$("reportSearch").value.trim().toLowerCase();
-  return profiles.filter(p=>(userType==="all"||p.user_type===userType)&&(!term||[p.full_name,p.whatsapp_number,p.upi_id,p.firm_name,...redemptions.filter(r=>r.user_id===p.user_id).map(r=>r.code)].some(v=>String(v||"").toLowerCase().includes(term))));
+  return profiles.filter(p=>(userType==="all"||p.user_type===userType)&&(!term||[p.full_name,phone(p.whatsapp_number),p.upi_id,p.firm_name,...redemptions.filter(r=>r.user_id===p.user_id).map(r=>r.code)].some(v=>String(v||"").toLowerCase().includes(term))));
  }
  function filteredClaims(){
   const term=$("reportSearch").value.trim().toLowerCase(),status=$("reportClaimStatus").value;
-  return claims.filter(c=>(userType==="all"||c.user_type===userType)&&(status==="all"||c.status===status)&&(!term||[c.full_name,c.whatsapp_number,c.upi_id,c.firm_name,c.id,...(claimItems[c.id]||[]).map(r=>r.code)].some(v=>String(v||"").toLowerCase().includes(term))));
+  return claims.filter(c=>(userType==="all"||c.user_type===userType)&&(status==="all"||c.status===status)&&(!term||[c.full_name,phone(c.whatsapp_number),c.upi_id,c.firm_name,c.id,...(claimItems[c.id]||[]).map(r=>r.code)].some(v=>String(v||"").toLowerCase().includes(term))));
  }
  function renderCustomers(){
   const rows=filteredProfiles();
   $("customerReport").innerHTML=rows.length?rows.map(p=>{
    const items=redemptions.filter(r=>r.user_id===p.user_id),sum=items.reduce((n,r)=>n+Number(r.reward_amount||0),0);
-   return '<article class="report-card"><div class="report-card-head"><div><b>'+esc(p.full_name)+'</b><div class="report-meta">'+esc((p.user_type||"").toUpperCase())+(p.firm_name?' · '+esc(p.firm_name):'')+'<br>WhatsApp: '+esc(p.whatsapp_number)+' · UPI: '+esc(p.upi_id)+'<br>'+items.length+' redeemed coupon(s)</div></div><div class="report-amount">'+money(sum)+'</div></div><div class="report-table-wrap"><table><thead><tr><th>Coupon code</th><th>Reward</th><th>Redeemed at</th><th>Claim status</th></tr></thead><tbody>'+(items.length?items.map(r=>{const claim=claims.find(c=>c.id===r.reward_claim_id);return '<tr><td>'+esc(r.code)+'</td><td>'+money(r.reward_amount)+'</td><td>'+esc(date(r.redeemed_at))+'</td><td>'+esc(claim?claim.status.replaceAll("_"," ").toUpperCase():"Not claimed")+'</td></tr>';}).join(""):'<tr><td colspan="4">No redeemed coupons.</td></tr>')+'</tbody></table></div></article>';
+   return '<article class="report-card"><div class="report-card-head"><div><b>'+esc(p.full_name)+'</b><div class="report-meta">'+esc((p.user_type||"").toUpperCase())+(p.firm_name?' · '+esc(p.firm_name):'')+'<br>WhatsApp: '+esc(phone(p.whatsapp_number))+' · UPI: '+esc(p.upi_id)+'<br>'+items.length+' redeemed coupon(s)</div></div><div class="report-amount">'+money(sum)+'</div></div><div class="report-table-wrap"><table><thead><tr><th>Coupon code</th><th>Reward</th><th>Redeemed at</th><th>Claim status</th></tr></thead><tbody>'+(items.length?items.map(r=>{const claim=claims.find(c=>c.id===r.reward_claim_id);return '<tr><td>'+esc(r.code)+'</td><td>'+money(r.reward_amount)+'</td><td>'+esc(date(r.redeemed_at))+'</td><td>'+esc(claim?claim.status.replaceAll("_"," ").toUpperCase():"Not claimed")+'</td></tr>';}).join(""):'<tr><td colspan="4">No redeemed coupons.</td></tr>')+'</tbody></table></div></article>';
   }).join(""):'<p class="report-empty">No customer profiles found for this category.</p>';
   return rows;
  }
  function renderClaims(){
   const rows=filteredClaims();
-  $("claimReport").innerHTML=rows.length?'<div class="report-table-wrap"><table><thead><tr><th>Customer / Firm</th><th>Type</th><th>WhatsApp</th><th>UPI ID</th><th>Claim date</th><th>Coupons</th><th>Claim amount</th><th>Status</th><th>Transaction reference</th></tr></thead><tbody>'+rows.map(c=>'<tr><td><b>'+esc(c.full_name)+'</b><br>'+esc(c.firm_name)+'</td><td>'+esc(c.user_type)+'</td><td>'+esc(c.whatsapp_number)+'</td><td>'+esc(c.upi_id)+'</td><td>'+esc(date(c.created_at))+'</td><td>'+esc((claimItems[c.id]||[]).map(r=>r.code).join(", "))+'</td><td><b>'+money(c.total_amount)+'</b></td><td>'+esc(c.status.replaceAll("_"," ").toUpperCase())+'</td><td>'+esc(c.transaction_reference)+'</td></tr>').join("")+'</tbody></table></div>':'<p class="report-empty">No reward claims found for this filter.</p>';
+  $("claimReport").innerHTML=rows.length?'<div class="report-table-wrap"><table><thead><tr><th>Customer / Firm</th><th>Type</th><th>WhatsApp</th><th>UPI ID</th><th>Claim date</th><th>Coupons</th><th>Claim amount</th><th>Status</th><th>Transaction reference</th></tr></thead><tbody>'+rows.map(c=>'<tr><td><b>'+esc(c.full_name)+'</b><br>'+esc(c.firm_name)+'</td><td>'+esc(c.user_type)+'</td><td>'+esc(phone(c.whatsapp_number))+'</td><td>'+esc(c.upi_id)+'</td><td>'+esc(date(c.created_at))+'</td><td>'+esc((claimItems[c.id]||[]).map(r=>r.code).join(", "))+'</td><td><b>'+money(c.total_amount)+'</b></td><td>'+esc(c.status.replaceAll("_"," ").toUpperCase())+'</td><td>'+esc(c.transaction_reference)+'</td></tr>').join("")+'</tbody></table></div>':'<p class="report-empty">No reward claims found for this filter.</p>';
   return rows;
  }
  function render(){
@@ -59,9 +60,9 @@
  function exportExcel(){
   const customerRows=filteredProfiles(),claimRows=filteredClaims();
   const customerSheet=[["Customer Name","Category","Firm","WhatsApp","UPI ID","Coupon Code","Reward Amount","Redeemed At","Claim Status"]];
-  for(const p of customerRows){const items=redemptions.filter(r=>r.user_id===p.user_id);if(!items.length)customerSheet.push([p.full_name,p.user_type,p.firm_name,p.whatsapp_number,p.upi_id,"",0,"",""]);else for(const r of items){const claim=claims.find(c=>c.id===r.reward_claim_id);customerSheet.push([p.full_name,p.user_type,p.firm_name,p.whatsapp_number,p.upi_id,r.code,Number(r.reward_amount||0),date(r.redeemed_at),claim?.status||"not_claimed"]);}}
+  for(const p of customerRows){const items=redemptions.filter(r=>r.user_id===p.user_id);if(!items.length)customerSheet.push([p.full_name,p.user_type,p.firm_name,phone(p.whatsapp_number),p.upi_id,"",0,"",""]);else for(const r of items){const claim=claims.find(c=>c.id===r.reward_claim_id);customerSheet.push([p.full_name,p.user_type,p.firm_name,phone(p.whatsapp_number),p.upi_id,r.code,Number(r.reward_amount||0),date(r.redeemed_at),claim?.status||"not_claimed"]);}}
   const claimSheet=[["Customer Name","Category","Firm","WhatsApp","UPI ID","Claim ID","Claim Date","Coupon Count","Coupon Codes","Claim Amount","Status","Transaction Reference","Payment Proof"]];
-  for(const c of claimRows)claimSheet.push([c.full_name,c.user_type,c.firm_name,c.whatsapp_number,c.upi_id,c.id,date(c.created_at),c.coupon_count,(claimItems[c.id]||[]).map(r=>r.code).join(", "),Number(c.total_amount||0),c.status,c.transaction_reference,c.proof_path]);
+  for(const c of claimRows)claimSheet.push([c.full_name,c.user_type,c.firm_name,phone(c.whatsapp_number),c.upi_id,c.id,date(c.created_at),c.coupon_count,(claimItems[c.id]||[]).map(r=>r.code).join(", "),Number(c.total_amount||0),c.status,c.transaction_reference,c.proof_path]);
   const wb=XLSX.utils.book_new();const ws1=XLSX.utils.aoa_to_sheet(customerSheet),ws2=XLSX.utils.aoa_to_sheet(claimSheet);
   ws1["!cols"]=[{wch:24},{wch:14},{wch:24},{wch:18},{wch:28},{wch:18},{wch:15},{wch:24},{wch:20}];
   ws2["!cols"]=[{wch:24},{wch:14},{wch:24},{wch:18},{wch:28},{wch:38},{wch:24},{wch:12},{wch:40},{wch:15},{wch:22},{wch:24},{wch:35}];
