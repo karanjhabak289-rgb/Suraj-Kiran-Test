@@ -101,6 +101,24 @@ img { max-width: 100%; }
   color: var(--green);
 }
 
+.wallet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.wallet-link svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .cart-link span {
   display: inline-grid;
   place-items: center;
@@ -939,7 +957,10 @@ p {
 
   .brand img { height: 42px; }
 
-  .nav-actions { gap: 8px; }
+  .nav-actions { gap: 8px; flex-wrap: wrap; }
+  .nav-actions .cart-link { font-size: 10px; letter-spacing: .04em; }
+  .wallet-link { gap: 4px; }
+  .wallet-link svg { width: 19px; height: 19px; flex-basis: 19px; }
 
   .hero-grid { gap: 25px; }
 
