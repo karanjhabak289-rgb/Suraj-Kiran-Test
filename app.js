@@ -1237,13 +1237,43 @@ function setupNavigation() {
     mainNav.appendChild(ordersLink);
   }
 
-  // Customer rewards are a separate destination; existing order tracking is unchanged.
+  // Customer rewards remain available in the main navigation.
   if (mainNav && !mainNav.querySelector('[data-my-rewards-link]')) {
     const rewardsLink = document.createElement("a");
     rewardsLink.href = "my-rewards.html";
     rewardsLink.textContent = "My Rewards";
     rewardsLink.dataset.myRewardsLink = "true";
     mainNav.appendChild(rewardsLink);
+  }
+
+  // Keep Account, Wallet and Bag visible in the same order on every page.
+  const navActions = document.querySelector(".nav-actions");
+  if (navActions) {
+    const bagLink = navActions.querySelector('a[href="cart.html"]');
+    let accountLink = navActions.querySelector('a[href="account.html"]');
+    if (!accountLink) {
+      accountLink = document.createElement("a");
+      accountLink.href = "account.html";
+      accountLink.className = "cart-link account-link";
+      accountLink.textContent = "Account";
+      if (bagLink) navActions.insertBefore(accountLink, bagLink);
+      else navActions.appendChild(accountLink);
+    } else {
+      accountLink.textContent = "Account";
+      accountLink.classList.add("account-link");
+    }
+
+    let walletLink = navActions.querySelector('[data-wallet-link]');
+    if (!walletLink) {
+      walletLink = document.createElement("a");
+      walletLink.href = "my-rewards.html";
+      walletLink.className = "cart-link wallet-link";
+      walletLink.dataset.walletLink = "true";
+      walletLink.setAttribute("aria-label", "Wallet and rewards");
+      walletLink.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h13a2 2 0 0 1 2 2v13H5.5A2.5 2.5 0 0 1 3 16.5v-10Z"/><path d="M3.5 7H18a2 2 0 0 1 2 2v2h-5a2.5 2.5 0 0 0 0 5h5v3"/><path d="M15 13.5h.01"/></svg><span>Wallet</span>';
+      if (bagLink) navActions.insertBefore(walletLink, bagLink);
+      else navActions.appendChild(walletLink);
+    }
   }
 
   if (menuButton && mainNav) {
