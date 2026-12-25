@@ -56,9 +56,10 @@
       </form>
       <section id="walletSection" hidden aria-live="polite" style="border:1px solid var(--line);padding:16px;margin-top:20px">
         <h2>Your Reward Wallet</h2>
-        <p>Pending reward: <strong id="walletAmount">₹0</strong></p>
-        <p>Unclaimed coupons: <strong id="walletCount">0</strong></p>
-        <button id="claimRewards" class="btn btn-primary" type="button" disabled>Claim rewards</button>
+        <p>Available reward balance: <strong id="walletAmount">₹0</strong></p>
+        <p>Coupons with balance available: <strong id="walletCount">0</strong></p>
+        <p class="footnote">You can use this balance on a future order, or claim the remaining amount for payout. Any amount used on an order will no longer be claimable.</p>
+        <button id="claimRewards" class="btn btn-primary" type="button" disabled>Claim remaining reward</button>
         <p id="claimStatus" class="footnote" role="status"></p>
       </section>
       <p id="redeemStatus" class="redeem-status" role="status" aria-live="polite"></p>
