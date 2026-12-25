@@ -5,6 +5,7 @@
  let reportView=new URLSearchParams(location.search).get("view")==="claims"?"claims":"customers",userType="all",profiles=[],redemptions=[],coupons=[],claims=[],claimItems={};
  const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+ const waLink=(v,message)=>{let d=String(v||"").replace(/\D/g,"");if(d.length===10)d="91"+d;else if(d.startsWith("0")&&d.length===11)d="91"+d.slice(1);return d.length>=11&&d.length<=15?"https://wa.me/"+d+"?text="+encodeURIComponent(message):"";};
  const phone=v=>{const d=String(v||"").replace(/\D/g,"");return d?(d.startsWith("91")?"+91 "+d.slice(2):"+91 "+d):"—";};
  const date=v=>v?new Date(v).toLocaleString("en-IN"):"—";
  function setPressed(selector,key,value){document.querySelectorAll(selector).forEach(b=>b.setAttribute("aria-pressed",String(b.dataset[key]===value)));}
@@ -46,7 +47,7 @@
  }
  function renderClaims(){
   const rows=filteredClaims();
-  $("claimReport").innerHTML=rows.length?'<div class="report-table-wrap"><table><thead><tr><th>Customer / Firm</th><th>Type</th><th>WhatsApp</th><th>UPI ID</th><th>Claim date</th><th>Coupons</th><th>Claim amount</th><th>Status</th><th>Transaction reference</th></tr></thead><tbody>'+rows.map(c=>'<tr><td><b>'+esc(c.full_name)+'</b><br>'+esc(c.firm_name)+'</td><td>'+esc(c.user_type)+'</td><td>'+esc(phone(c.whatsapp_number))+'</td><td>'+esc(c.upi_id)+'</td><td>'+esc(date(c.created_at))+'</td><td>'+esc((claimItems[c.id]||[]).map(r=>r.code).join(", "))+'</td><td><b>'+money(c.total_amount)+'</b></td><td>'+esc(c.status.replaceAll("_"," ").toUpperCase())+'</td><td>'+esc(c.transaction_reference)+'</td></tr>').join("")+'</tbody></table></div>':'<p class="report-empty">No reward claims found for this filter.</p>';
+  $("claimReport").innerHTML=rows.length?'<div class="report-table-wrap"><table><thead><tr><th>Customer / Firm</th><th>Type</th><th>WhatsApp</th><th>UPI ID</th><th>Claim date</th><th>Coupons</th><th>Claim amount</th><th>Status</th><th>Transaction reference</th></tr></thead><tbody>'+rows.map(c=>'<tr><td><b>'+esc(c.full_name)+'</b><br>'+esc(c.firm_name)+'</td><td>'+esc(c.user_type)+'</td><td>'+esc(phone(c.whatsapp_number))+(waLink(c.whatsapp_number,"Hello "+c.full_name+", this is Suraj Kiran. Your reward claim of "+money(c.total_amount)+" is "+c.status.replaceAll("_"," ").toUpperCase()+".")?'<br><a class="whatsapp-link" target="_blank" rel="noopener" href="'+waLink(c.whatsapp_number,"Hello "+c.full_name+", this is Suraj Kiran. Your reward claim of "+money(c.total_amount)+" is "+c.status.replaceAll("_"," ").toUpperCase()+".")+'">Send WhatsApp ↗</a>':'')+'</td><td>'+esc(c.upi_id)+'</td><td>'+esc(date(c.created_at))+'</td><td>'+esc((claimItems[c.id]||[]).map(r=>r.code).join(", "))+'</td><td><b>'+money(c.total_amount)+'</b></td><td>'+esc(c.status.replaceAll("_"," ").toUpperCase())+'</td><td>'+esc(c.transaction_reference)+'</td></tr>').join("")+'</tbody></table></div>':'<p class="report-empty">No reward claims found for this filter.</p>';
   return rows;
  }
  function render(){
