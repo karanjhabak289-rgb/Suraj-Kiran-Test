@@ -1101,7 +1101,34 @@ function ensureCheckout(hasItems) {
       checkout.querySelector("#skPlaceOrder").disabled = true;
       return;
     }
-    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}));
+    // Fill checkout from the verified account profile; guest checkout remains available.
+    async function fillSavedAccountDetails(){
+      const {data,error}=await db.auth.getSession();
+      const user=data?.session?.user;
+      if(error||!user?.email)return;
+      const emailInput=checkout.querySelector("#customerEmail");
+      if(emailInput){emailInput.value=user.email;emailInput.readOnly=true;}
+      const {data:profile,error:profileError}=await db.from("customer_profiles")
+        .select("customer_name,phone,full_address,postal_code")
+        .eq("id",user.id).maybeSingle();
+      if(profileError){console.warn("Saved account details could not be loaded.",profileError);return;}
+      if(profile){
+        checkout.querySelector("#customerName").value=profile.customer_name||"";
+        checkout.querySelector("#customerMobile").value=profile.phone||"";
+        checkout.querySelector("#customerAddress").value=profile.full_address||"";
+        checkout.querySelector("#customerPin").value=profile.postal_code||"";
+        const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
+        message.textContent="Welcome back! Your saved delivery details have been filled in.";
+      } else {
+        message.textContent="You are signed in. Add your delivery details and they can be saved to your account.";
+      }
+    }
+    void fillSavedAccountDetails();
+    db.auth.onAuthStateChange((_event,session)=>{
+      if(session?.user)void fillSavedAccountDetails();
+      else {const emailInput=checkout.querySelector("#customerEmail");if(emailInput)emailInput.readOnly=false;}
+    });
     let walletCouponApplied = null;
     let walletDiscountAmount = 0;
     const walletAuthMessage = checkout.querySelector("#skWalletAuthMessage");
@@ -1188,6 +1215,15 @@ function ensureCheckout(hasItems) {
         localStorage.setItem(savedKey, JSON.stringify({name,mobile,email,address,pin}));
       } else {
         localStorage.removeItem(savedKey);
+      }
+      // Persist verified customers' latest delivery details to their account for future devices.
+      const {data:accountSession}=await db.auth.getSession();
+      if(accountSession?.session?.user?.email?.toLowerCase()===email){
+        const {error:profileSaveError}=await db.from("customer_profiles").upsert({
+          id:accountSession.session.user.id,email,customer_name:name,phone:mobile,
+          full_address:address,postal_code:pin,updated_at:new Date().toISOString()
+        },{onConflict:"id"});
+        if(profileSaveError)console.warn("Order placed, but account profile update failed.",profileSaveError);
       }
       const placedSubtotal = summary.originalTotal;
       const placedDiscount = summary.discountTotal;
