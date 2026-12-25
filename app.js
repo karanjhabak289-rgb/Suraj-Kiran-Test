@@ -1130,8 +1130,18 @@ function ensureCheckout(hasItems) {
       : await db.rpc("create_guest_customer_order",{p_customer_name:customer.name,p_phone:customer.mobile,p_customer_email:customer.email,p_full_address:customer.address,p_postal_code:customer.pin,p_items:items});
     button.disabled=false;button.textContent="Place Order";
     if(result.error){message.textContent="We could not place your order: "+result.error.message;return;}
-    const placedWalletDiscount=isSignedIn?requestedWallet:0;
-    const placedSubtotal=summary.originalTotal,placedDiscount=summary.discountTotal,placedNetSubtotal=summary.total-placedWalletDiscount,placedCodCharge=COD_CHARGE,placedTotal=placedNetSubtotal+placedCodCharge;
+    let placedWalletDiscount=isSignedIn?requestedWallet:0;
+    let placedCodCharge=COD_CHARGE;
+    let placedTotal=summary.total-placedWalletDiscount+placedCodCharge;
+    try{
+      const {data:savedOrder,error:orderReadError}=await db.from("orders").select("wallet_discount,total_amount,cod_charge").eq("id",result.data).maybeSingle();
+      if(!orderReadError&&savedOrder){
+        placedWalletDiscount=Number(savedOrder.wallet_discount||0);
+        placedCodCharge=Number(savedOrder.cod_charge||COD_CHARGE);
+        placedTotal=Number(savedOrder.total_amount||placedTotal);
+      }
+    }catch(orderReadError){console.warn("Saved order total could not be refreshed.",orderReadError);}
+    const placedSubtotal=summary.originalTotal,placedDiscount=summary.discountTotal,placedNetSubtotal=placedTotal-placedCodCharge;
     localStorage.removeItem(CART_KEY);updateCount();renderCart();checkout.style.display="";
     const sub=document.getElementById("cartSubtotal"),cod=document.getElementById("codCharge"),total=document.getElementById("cartTotal"),discount=document.getElementById("festivalDiscountAmount"),discountRow=document.getElementById("festivalDiscountRow"),net=document.getElementById("discountedCartSubtotal");
     if(sub)sub.textContent=rupees(placedSubtotal);if(discount)discount.textContent="- "+rupees(placedDiscount);if(discountRow)discountRow.hidden=placedDiscount<=0;if(net)net.textContent=rupees(placedNetSubtotal);if(cod)cod.textContent=rupees(placedCodCharge);if(total)total.textContent=rupees(placedTotal);
