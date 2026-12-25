@@ -1046,7 +1046,7 @@ function ensureCheckout(hasItems) {
     checkout=document.createElement("div");
     checkout.id="skCheckout";
     checkout.className="form-card sk-checkout";
-    checkout.innerHTML='<h2>Cash on Delivery Checkout</h2><p>Use the delivery details saved in My Account. You can update them or choose another saved address before placing your order.</p><div id="skCheckoutCustomer" class="panel"><p class="small muted">Checking saved details…</p></div><button type="button" class="btn btn-primary full" id="skPlaceOrder">Place Order</button><p class="small muted">Payment method: Cash on Delivery. A fixed ₹40 COD charge applies to each order.</p><div id="skOrderSuccess" hidden role="status"></div><p id="skCheckoutMessage" class="small muted" role="status" aria-live="polite"></p>';
+    checkout.innerHTML='<h2>Cash on Delivery Checkout</h2><p>Use the delivery details saved in My Account. You can update them or choose another saved address before placing your order.</p><div id="skCheckoutCustomer" class="panel"><p class="small muted">Checking saved details…</p></div><div id="skWalletBox" class="panel" hidden><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="skUseWallet" checked> Use my reward wallet</label><p id="skWalletBalance" class="small muted"></p><p id="skWalletPreview" class="small muted"></p></div><button type="button" class="btn btn-primary full" id="skPlaceOrder">Place Order</button><p class="small muted">Payment method: Cash on Delivery. A fixed ₹40 COD charge applies to each order.</p><div id="skOrderSuccess" hidden role="status"></div><p id="skCheckoutMessage" class="small muted" role="status" aria-live="polite"></p>';
     cartItems.insertAdjacentElement("afterend",checkout);
   }
   checkout.style.display=hasItems?"":"none";
@@ -1058,7 +1058,29 @@ function ensureCheckout(hasItems) {
   const button=checkout.querySelector("#skPlaceOrder");
   const success=checkout.querySelector("#skOrderSuccess");
   const savedKey="surajKiranCustomerDetails";
-  let customer=null,isSignedIn=false;
+  let customer=null,isSignedIn=false,walletBalance=0;
+  const walletBox=checkout.querySelector("#skWalletBox");
+  const walletToggle=checkout.querySelector("#skUseWallet");
+  const walletPreview=checkout.querySelector("#skWalletPreview");
+  function updateWalletPreview(){
+    const summary=cartSummary();
+    const applied=isSignedIn&&walletToggle?.checked?Math.min(walletBalance,summary.total):0;
+    if(walletPreview) walletPreview.textContent="Wallet discount: "+rupees(applied)+" · COD charge: "+rupees(summary.lines.length?COD_CHARGE:0)+" · Pay on delivery: "+rupees(summary.total-applied+(summary.lines.length?COD_CHARGE:0));
+  }
+  async function loadWallet(db,userId){
+    try{
+      const {data,error}=await db.from("coupon_redemptions").select("reward_amount,wallet_spent_amount").eq("user_id",userId).is("reward_claim_id",null);
+      if(error)throw error;
+      walletBalance=(data||[]).reduce((sum,row)=>sum+Math.max(0,Number(row.reward_amount||0)-Number(row.wallet_spent_amount||0)),0);
+      if(walletBalance>0&&walletBox){
+        walletBox.hidden=false;
+        checkout.querySelector("#skWalletBalance").textContent="Available reward balance: "+rupees(walletBalance);
+        walletToggle.checked=true;
+      }
+      updateWalletPreview();
+    }catch(error){console.warn("Reward wallet could not be loaded.",error);}
+  }
+  walletToggle?.addEventListener("change",updateWalletPreview);
   async function loadCustomer(){
     if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){
       customerBox.textContent="Account service is temporarily unavailable.";button.disabled=true;return;
@@ -1075,6 +1097,7 @@ function ensureCheckout(hasItems) {
         if(profile){
           customer={name:profile.customer_name||"",mobile:profile.phone||"",email:profile.email||user.email||"",address:profile.full_address||"",pin:profile.postal_code||""};
           customerBox.innerHTML="<strong>Delivering to "+escapeHtml(customer.name)+"</strong><p>"+escapeHtml(customer.address)+", "+escapeHtml(customer.pin)+"</p><p class='small muted'>"+escapeHtml(customer.mobile)+" · "+escapeHtml(customer.email)+"</p><a class='text-link' href='account.html?return=cart.html'>Manage My Account →</a>";
+          await loadWallet(db,user.id);
           return;
         }
         customerBox.innerHTML="<p>Your email is verified. Please add your delivery details in My Account.</p><a class='btn btn-ghost' href='account.html?return=cart.html'>Complete My Account</a>";
@@ -1101,12 +1124,14 @@ function ensureCheckout(hasItems) {
     button.disabled=true;button.textContent="Placing order…";message.textContent="Please wait while we securely save your order.";
     const db=window.SURAJ_DB||(window.SURAJ_DB=window.supabase.createClient(cfg.url,cfg.publishableKey));
     const items=summary.lines.map(line=>({slug:line.product.id,grams:line.grams,quantity:line.qty}));
+    const requestedWallet=isSignedIn&&walletToggle?.checked?Math.min(walletBalance,summary.total):0;
     const result=isSignedIn
-      ? await db.rpc("create_customer_order",{p_customer_name:customer.name,p_phone:customer.mobile,p_full_address:customer.address,p_postal_code:customer.pin,p_items:items})
+      ? await db.rpc("create_customer_order_with_wallet",{p_customer_name:customer.name,p_phone:customer.mobile,p_full_address:customer.address,p_postal_code:customer.pin,p_items:items,p_wallet_amount:requestedWallet})
       : await db.rpc("create_guest_customer_order",{p_customer_name:customer.name,p_phone:customer.mobile,p_customer_email:customer.email,p_full_address:customer.address,p_postal_code:customer.pin,p_items:items});
     button.disabled=false;button.textContent="Place Order";
     if(result.error){message.textContent="We could not place your order: "+result.error.message;return;}
-    const placedSubtotal=summary.originalTotal,placedDiscount=summary.discountTotal,placedNetSubtotal=summary.total,placedCodCharge=COD_CHARGE,placedTotal=placedNetSubtotal+placedCodCharge;
+    const placedWalletDiscount=isSignedIn?requestedWallet:0;
+    const placedSubtotal=summary.originalTotal,placedDiscount=summary.discountTotal,placedNetSubtotal=summary.total-placedWalletDiscount,placedCodCharge=COD_CHARGE,placedTotal=placedNetSubtotal+placedCodCharge;
     localStorage.removeItem(CART_KEY);updateCount();renderCart();checkout.style.display="";
     const sub=document.getElementById("cartSubtotal"),cod=document.getElementById("codCharge"),total=document.getElementById("cartTotal"),discount=document.getElementById("festivalDiscountAmount"),discountRow=document.getElementById("festivalDiscountRow"),net=document.getElementById("discountedCartSubtotal");
     if(sub)sub.textContent=rupees(placedSubtotal);if(discount)discount.textContent="- "+rupees(placedDiscount);if(discountRow)discountRow.hidden=placedDiscount<=0;if(net)net.textContent=rupees(placedNetSubtotal);if(cod)cod.textContent=rupees(placedCodCharge);if(total)total.textContent=rupees(placedTotal);
@@ -1116,7 +1141,7 @@ function ensureCheckout(hasItems) {
     const emailResult=await db.functions.invoke("order-notifications",{body:{action:"confirmation",order_id:orderId,email:customer.email}});
     const emailNotice=emailResult.error||emailResult.data?.error?"Your order is saved. We could not send the confirmation email just now.":"A tracking link is being sent to "+customer.email+".";
     const trackingHref=emailResult.data?.my_orders_url||"my-orders.html";
-    success.innerHTML="<h3>Thank you! Your order has been received.</h3><p>Your Order ID: <strong>"+escapeHtml(orderId)+"</strong></p><p>"+escapeHtml(emailNotice)+"</p><a class='btn btn-primary' href='"+escapeHtml(trackingHref)+"'>Track your order</a> <a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
+    success.innerHTML="<h3>Thank you! Your order has been received.</h3><p>Your Order ID: <strong>"+escapeHtml(orderId)+"</strong></p>"+(placedWalletDiscount>0?"<p>Reward wallet used: <strong>"+rupees(placedWalletDiscount)+"</strong></p>":"")+"<p>"+escapeHtml(emailNotice)+"</p><a class='btn btn-primary' href='"+escapeHtml(trackingHref)+"'>Track your order</a> <a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
     try{const {data:greetingRows,error:greetingError}=await db.rpc("get_active_festival_greeting");const greeting=Array.isArray(greetingRows)?greetingRows[0]:null;if(!greetingError&&greeting?.greeting_message){const p=document.createElement("p");p.className="festival-order-greeting";p.textContent=greeting.greeting_message;success.insertBefore(p,success.firstChild);}}catch(e){console.warn("Festival greeting unavailable.",e);}
     message.textContent="";
   });
