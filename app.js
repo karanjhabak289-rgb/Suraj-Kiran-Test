@@ -1145,7 +1145,7 @@ function ensureCheckout(hasItems) {
       b.disabled=false;
       if(error||!data?.valid){walletCouponApplied=null;walletDiscountAmount=0;window.SURAJ_WALLET_DISCOUNT=0;walletCouponMessage.textContent=error?.message||data?.message||"Coupon is not available.";renderCart();return;}
       walletCouponApplied=code; walletDiscountAmount=Number(data.amount)||0; window.SURAJ_WALLET_DISCOUNT=walletDiscountAmount;
-      walletCouponMessage.textContent="Coupon approved. Discount: "+rupees(walletDiscountAmount)+". COD charge remains ₹40.";
+      walletCouponMessage.textContent="Coupon approved. Discount: "+rupees(Math.min(walletDiscountAmount,cartSummary().total))+". COD charge remains ₹40.";
       renderCart();
     });
 
@@ -1193,7 +1193,7 @@ function ensureCheckout(hasItems) {
       const placedDiscount = summary.discountTotal;
       const placedNetSubtotal = summary.total;
       const placedCodCharge = COD_CHARGE;
-      const placedWalletDiscount = walletDiscountAmount;
+      const placedWalletDiscount = Math.min(walletDiscountAmount, placedNetSubtotal);
       const placedTotal = Math.max(0, placedNetSubtotal - placedWalletDiscount) + placedCodCharge;
       localStorage.removeItem(CART_KEY);
       updateCount();
