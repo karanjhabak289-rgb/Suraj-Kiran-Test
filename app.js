@@ -1037,146 +1037,90 @@ function renderCart() {
   ensureCheckout(summary.lines.length > 0);
 }
 
-/* SIMPLE GUEST CHECKOUT — details are remembered on this device */
-
+/* CHECKOUT — delivery details are managed on My Account. */
 function ensureCheckout(hasItems) {
-  const cartItems = document.getElementById("cartItems");
-  if (!cartItems) return;
-  let checkout = document.getElementById("skCheckout");
-  if (!checkout) {
-    checkout = document.createElement("div");
-    checkout.id = "skCheckout";
-    checkout.className = "form-card sk-checkout";
-    checkout.innerHTML = `
-      <h2>Cash on Delivery Checkout</h2>
-      <p>Cash on Delivery only. A fixed ₹40 COD charge is added to every order. Online payment is currently unavailable.</p>
-      <form id="skCustomerForm">
-        <label>Full Name<input id="customerName" type="text" required maxlength="100" autocomplete="name" placeholder="Your full name"></label>
-        <label>Mobile Number<input id="customerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
-        <label>Email Address<input id="customerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
-        <label>Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
-        <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
-        <label class="small"><input id="saveCustomerDetails" type="checkbox"> Save my details on this device for my next order</label>
-        <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
-        <p class="small muted">Payment method: Cash on Delivery. Please pay the order amount in cash when it is delivered.</p>
-      </form>
-      <div id="skOrderSuccess" hidden role="status"></div>
-      <p id="skCheckoutMessage" class="small muted" role="status" aria-live="polite"></p>
-    `;
-    cartItems.insertAdjacentElement("afterend", checkout);
-    const cfg = window.SURAJ_SUPABASE_CONFIG;
-    const message = checkout.querySelector("#skCheckoutMessage");
-    const form = checkout.querySelector("#skCustomerForm");
-    const success = checkout.querySelector("#skOrderSuccess");
-    const savedKey = "surajKiranCustomerDetails";
-    try {
-      const saved = JSON.parse(localStorage.getItem(savedKey) || "null");
-      if (saved && typeof saved === "object") {
-        checkout.querySelector("#customerName").value = saved.name || "";
-        checkout.querySelector("#customerMobile").value = saved.mobile || "";
-        checkout.querySelector("#customerEmail").value = saved.email || "";
-        checkout.querySelector("#customerAddress").value = saved.address || "";
-        checkout.querySelector("#customerPin").value = saved.pin || "";
-      }
-    } catch (_) {}
-
-    if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) {
-      message.textContent = "Checkout is temporarily unavailable. Please contact us on WhatsApp.";
-      checkout.querySelector("#skPlaceOrder").disabled = true;
-      return;
-    }
-    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
-
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      const summary = cartSummary();
-      if (!summary.lines.length) { message.textContent = "Your shopping bag is empty."; return; }
-      const name = checkout.querySelector("#customerName").value.trim();
-      const mobile = checkout.querySelector("#customerMobile").value.trim();
-      const email = checkout.querySelector("#customerEmail").value.trim().toLowerCase();
-      const address = checkout.querySelector("#customerAddress").value.trim();
-      const pin = checkout.querySelector("#customerPin").value.trim();
-      if (name.length < 2 || !/^[0-9]{10}$/.test(mobile) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || address.length < 8 || !/^[0-9]{6}$/.test(pin)) {
-        message.textContent = "Please check your name, 10-digit mobile, email, full address and 6-digit PIN code.";
-        return;
-      }
-      const button = checkout.querySelector("#skPlaceOrder");
-      button.disabled = true;
-      button.textContent = "Placing order…";
-      message.textContent = "Please wait while we securely save your order.";
-      const items = summary.lines.map(line => ({slug:line.product.id, grams:line.grams, quantity:line.qty}));
-      const {data,error} = await db.rpc("create_guest_customer_order", {
-        p_customer_name:name, p_phone:mobile, p_customer_email:email,
-        p_full_address:address, p_postal_code:pin, p_items:items
-      });
-      button.disabled = false;
-      button.textContent = "Place Order";
-      if (error) {
-        message.textContent = "We could not place your order: " + error.message;
-        return;
-      }
-      const shouldSave = checkout.querySelector("#saveCustomerDetails").checked;
-      if (shouldSave) {
-        localStorage.setItem(savedKey, JSON.stringify({name,mobile,email,address,pin}));
-      } else {
-        localStorage.removeItem(savedKey);
-      }
-      const placedSubtotal = summary.originalTotal;
-      const placedDiscount = summary.discountTotal;
-      const placedNetSubtotal = summary.total;
-      const placedCodCharge = COD_CHARGE;
-      const placedTotal = placedNetSubtotal + placedCodCharge;
-      localStorage.removeItem(CART_KEY);
-      updateCount();
-      renderCart();
-      // Keep the checkout wrapper visible so the success message and Order ID can be shown after the cart is cleared.
-      checkout.style.display = "";
-      const subtotalElement = document.getElementById("cartSubtotal");
-      const codElement = document.getElementById("codCharge");
-      const totalElement = document.getElementById("cartTotal");
-      if (subtotalElement) subtotalElement.textContent = rupees(placedSubtotal);
-      const discountElement = document.getElementById("festivalDiscountAmount");
-      const discountRow = document.getElementById("festivalDiscountRow");
-      if (discountElement) discountElement.textContent = "- " + rupees(placedDiscount);
-      if (discountRow) discountRow.hidden = placedDiscount <= 0;
-      const discountedSubtotalElement = document.getElementById("discountedCartSubtotal");
-      if (discountedSubtotalElement) discountedSubtotalElement.textContent = rupees(placedNetSubtotal);
-      if (codElement) codElement.textContent = rupees(placedCodCharge);
-      if (totalElement) totalElement.textContent = rupees(placedTotal);
-      const cartItemsElement = document.getElementById("cartItems");
-      const summaryElement = document.querySelector(".summary");
-      if (cartItemsElement) cartItemsElement.hidden = true;
-      if (summaryElement) summaryElement.hidden = false;
-      form.hidden = true;
-      success.hidden = false;
-      let emailNotice = "A tracking link is being sent to " + escapeHtml(email) + ".";
-      const emailResult = await db.functions.invoke("order-notifications", { body: { action: "confirmation", order_id: data, email } });
-      if (emailResult.error || emailResult.data?.error) emailNotice = "Your order is safely saved. We could not send the email just now; please keep your Order ID and contact us if needed.";
-      const trackingHref = emailResult.data?.my_orders_url || "my-orders.html";
-      success.innerHTML =
-        "<h3>Thank you! Your order has been received.</h3>" +
-        "<p>Your Order ID: <strong>" + escapeHtml(data) + "</strong></p>" +
-        "<p>Keep this Order ID for your records. To view or manage this order later, use Ask Suraj and verify this email address.</p>" +
-        "<a class='btn btn-primary' href='" + escapeHtml(trackingHref) + "'>Track your order</a> " +
-        "<a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
-      // Show the active festival greeting on the order confirmation only.
-      // This is deliberately independent of discount settings and fails silently.
-      try {
-        const {data:greetingRows,error:greetingError}=await db.rpc("get_active_festival_greeting");
-        const activeGreeting=Array.isArray(greetingRows)?greetingRows[0]:null;
-        if(!greetingError&&activeGreeting?.greeting_message){
-          const greeting=document.createElement("p");
-          greeting.className="festival-order-greeting";
-          greeting.textContent=activeGreeting.greeting_message;
-          success.insertBefore(greeting,success.firstChild);
-        }
-      } catch(greetingError) {
-        console.warn("Festival greeting is unavailable; order confirmation remains complete.",greetingError);
-      }
-      message.textContent = "";
-    });
+  const cartItems=document.getElementById("cartItems");
+  if(!cartItems)return;
+  let checkout=document.getElementById("skCheckout");
+  if(!checkout){
+    checkout=document.createElement("div");
+    checkout.id="skCheckout";
+    checkout.className="form-card sk-checkout";
+    checkout.innerHTML='<h2>Cash on Delivery Checkout</h2><p>Use the delivery details saved in My Account. You can update them or choose another saved address before placing your order.</p><div id="skCheckoutCustomer" class="panel"><p class="small muted">Checking saved details…</p></div><button type="button" class="btn btn-primary full" id="skPlaceOrder">Place Order</button><p class="small muted">Payment method: Cash on Delivery. A fixed ₹40 COD charge applies to each order.</p><div id="skOrderSuccess" hidden role="status"></div><p id="skCheckoutMessage" class="small muted" role="status" aria-live="polite"></p>';
+    cartItems.insertAdjacentElement("afterend",checkout);
   }
-  checkout.style.display = hasItems ? "" : "none";
+  checkout.style.display=hasItems?"":"none";
+  if(!hasItems||checkout.dataset.initialized==="true")return;
+  checkout.dataset.initialized="true";
+  const cfg=window.SURAJ_SUPABASE_CONFIG;
+  const message=checkout.querySelector("#skCheckoutMessage");
+  const customerBox=checkout.querySelector("#skCheckoutCustomer");
+  const button=checkout.querySelector("#skPlaceOrder");
+  const success=checkout.querySelector("#skOrderSuccess");
+  const savedKey="surajKiranCustomerDetails";
+  let customer=null,isSignedIn=false;
+  async function loadCustomer(){
+    if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){
+      customerBox.textContent="Account service is temporarily unavailable.";button.disabled=true;return;
+    }
+    const db=window.SURAJ_DB||(window.SURAJ_DB=window.supabase.createClient(cfg.url,cfg.publishableKey));
+    try{
+      const {data:sessionData,error:sessionError}=await db.auth.getSession();
+      if(sessionError)throw sessionError;
+      const user=sessionData?.session?.user;
+      if(user){
+        isSignedIn=true;
+        const {data:profile,error}=await db.from("customer_profiles").select("customer_name,phone,email,full_address,postal_code").eq("id",user.id).maybeSingle();
+        if(error)throw error;
+        if(profile){
+          customer={name:profile.customer_name||"",mobile:profile.phone||"",email:profile.email||user.email||"",address:profile.full_address||"",pin:profile.postal_code||""};
+          customerBox.innerHTML="<strong>Delivering to "+escapeHtml(customer.name)+"</strong><p>"+escapeHtml(customer.address)+", "+escapeHtml(customer.pin)+"</p><p class='small muted'>"+escapeHtml(customer.mobile)+" · "+escapeHtml(customer.email)+"</p><a class='text-link' href='account.html?return=cart.html'>Manage My Account →</a>";
+          return;
+        }
+        customerBox.innerHTML="<p>Your email is verified. Please add your delivery details in My Account.</p><a class='btn btn-ghost' href='account.html?return=cart.html'>Complete My Account</a>";
+        button.disabled=true;return;
+      }
+      const guest=JSON.parse(localStorage.getItem(savedKey)||"null");
+      if(guest?.name&&guest?.mobile&&guest?.email&&guest?.address&&guest?.pin){
+        customer=guest;
+        customerBox.innerHTML="<strong>Guest checkout</strong><p>"+escapeHtml(guest.name)+" · "+escapeHtml(guest.address)+", "+escapeHtml(guest.pin)+"</p><p class='small muted'>"+escapeHtml(guest.mobile)+" · "+escapeHtml(guest.email)+"</p><a class='text-link' href='account.html?guest=1&return=cart.html'>Edit delivery details →</a> · <a class='text-link' href='account.html?return=cart.html'>Sign in</a>";
+        return;
+      }
+      customerBox.innerHTML="<p>Please sign in to use saved details, or continue as a guest. Your shopping bag will be kept.</p><a class='btn btn-primary' href='account.html?return=cart.html'>Login / Create Account</a> <a class='text-link' href='account.html?guest=1&return=cart.html'>Continue as guest</a>";
+      button.disabled=true;
+    }catch(error){
+      console.error("Could not load customer details.",error);
+      customerBox.innerHTML="<p>We could not load your saved details.</p><a class='btn btn-ghost' href='account.html?return=cart.html'>Open My Account</a>";
+      button.disabled=true;
+    }
+  }
+  button.addEventListener("click",async()=>{
+    const summary=cartSummary();
+    if(!summary.lines.length){message.textContent="Your shopping bag is empty.";return;}
+    if(!customer){message.textContent="Please add delivery details in My Account first.";return;}
+    button.disabled=true;button.textContent="Placing order…";message.textContent="Please wait while we securely save your order.";
+    const db=window.SURAJ_DB||(window.SURAJ_DB=window.supabase.createClient(cfg.url,cfg.publishableKey));
+    const items=summary.lines.map(line=>({slug:line.product.id,grams:line.grams,quantity:line.qty}));
+    const result=isSignedIn
+      ? await db.rpc("create_customer_order",{p_customer_name:customer.name,p_phone:customer.mobile,p_full_address:customer.address,p_postal_code:customer.pin,p_items:items})
+      : await db.rpc("create_guest_customer_order",{p_customer_name:customer.name,p_phone:customer.mobile,p_customer_email:customer.email,p_full_address:customer.address,p_postal_code:customer.pin,p_items:items});
+    button.disabled=false;button.textContent="Place Order";
+    if(result.error){message.textContent="We could not place your order: "+result.error.message;return;}
+    const placedSubtotal=summary.originalTotal,placedDiscount=summary.discountTotal,placedNetSubtotal=summary.total,placedCodCharge=COD_CHARGE,placedTotal=placedNetSubtotal+placedCodCharge;
+    localStorage.removeItem(CART_KEY);updateCount();renderCart();checkout.style.display="";
+    const sub=document.getElementById("cartSubtotal"),cod=document.getElementById("codCharge"),total=document.getElementById("cartTotal"),discount=document.getElementById("festivalDiscountAmount"),discountRow=document.getElementById("festivalDiscountRow"),net=document.getElementById("discountedCartSubtotal");
+    if(sub)sub.textContent=rupees(placedSubtotal);if(discount)discount.textContent="- "+rupees(placedDiscount);if(discountRow)discountRow.hidden=placedDiscount<=0;if(net)net.textContent=rupees(placedNetSubtotal);if(cod)cod.textContent=rupees(placedCodCharge);if(total)total.textContent=rupees(placedTotal);
+    const itemsBox=document.getElementById("cartItems"),summaryBox=document.querySelector(".summary");if(itemsBox)itemsBox.hidden=true;if(summaryBox)summaryBox.hidden=false;
+    customerBox.hidden=true;button.hidden=true;success.hidden=false;
+    const orderId=result.data;
+    const emailResult=await db.functions.invoke("order-notifications",{body:{action:"confirmation",order_id:orderId,email:customer.email}});
+    const emailNotice=emailResult.error||emailResult.data?.error?"Your order is saved. We could not send the confirmation email just now.":"A tracking link is being sent to "+customer.email+".";
+    const trackingHref=emailResult.data?.my_orders_url||"my-orders.html";
+    success.innerHTML="<h3>Thank you! Your order has been received.</h3><p>Your Order ID: <strong>"+escapeHtml(orderId)+"</strong></p><p>"+escapeHtml(emailNotice)+"</p><a class='btn btn-primary' href='"+escapeHtml(trackingHref)+"'>Track your order</a> <a class='btn btn-ghost' href='products.html'>Continue Shopping</a>";
+    try{const {data:greetingRows,error:greetingError}=await db.rpc("get_active_festival_greeting");const greeting=Array.isArray(greetingRows)?greetingRows[0]:null;if(!greetingError&&greeting?.greeting_message){const p=document.createElement("p");p.className="festival-order-greeting";p.textContent=greeting.greeting_message;success.insertBefore(p,success.firstChild);}}catch(e){console.warn("Festival greeting unavailable.",e);}
+    message.textContent="";
+  });
+  loadCustomer();
 }
 
 /* CLICK HANDLERS */
