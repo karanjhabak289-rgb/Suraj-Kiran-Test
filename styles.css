@@ -1200,3 +1200,11 @@ p {
 
 /* Festival greeting shown only after a successful order placement. */
 .festival-order-greeting{margin:0 0 18px;padding:16px 18px;border:1px solid #d8c58b;border-left:4px solid #b99a4d;border-radius:10px;background:#fbf7e9;color:#244b38;font-family:Georgia,serif;font-size:1.12rem;font-weight:600;line-height:1.5;}
+
+
+/* Suraj Wallet shortcut beside the shopping bag */
+.nav-actions{display:flex;align-items:center;gap:14px}
+.wallet-nav-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 8px;color:var(--green);text-decoration:none;font:700 12px Montserrat,sans-serif;letter-spacing:.04em;border-radius:10px}
+.wallet-nav-link svg{width:25px;height:25px;display:block;flex:0 0 25px}
+.wallet-nav-link:hover{background:#edf3ea}
+@media(max-width:560px){.nav-actions{gap:8px}.wallet-nav-link{padding:0 4px}.wallet-nav-link span{display:none}}
