@@ -39,7 +39,7 @@
   function renderCustomers(){
     const rows=customers.filter(c=>userType==="all"||c.user_type===userType);
     $("customerStatus").textContent=rows.length+" customer profile(s) · "+rows.reduce((n,c)=>n+c.redemptions.length,0)+" coupon redemption(s).";
-    $("couponCustomers").innerHTML=rows.length?rows.map(c=>'<article class="claim-card"><div class="claim-head"><div><b>'+esc(c.full_name)+'</b><div class="claim-meta">'+esc((c.user_type||"").toUpperCase())+(c.firm_name?' · '+esc(c.firm_name):'')+'<br>WhatsApp: '+esc(c.whatsapp_number)+' · UPI: '+esc(c.upi_id)+'<br>'+c.redemptions.length+' redeemed coupon(s)</div></div><div class="claim-amount">'+money(c.redemptions.reduce((n,r)=>n+Number(r.reward_amount||0),0))+'</div></div><div class="claim-meta">'+(c.redemptions.length?'<b>Redeemed coupons:</b><br>'+c.redemptions.map(r=>esc(r.code)+' — '+money(r.reward_amount)+' — '+esc(date(r.redeemed_at))+(r.reward_claim_id?' · Included in claim':' · Not yet claimed')).join("<br>"):'No redeemed coupons yet.')+'</div></article>').join(""):'<p class="muted">No customer profiles found for this category.</p>';
+    $("couponCustomers").innerHTML=rows.length?rows.slice(0,2).map(c=>'<article class="claim-card"><div class="claim-head"><div><b>'+esc(c.full_name)+'</b><div class="claim-meta">'+esc((c.user_type||"").toUpperCase())+(c.firm_name?' · '+esc(c.firm_name):'')+'<br>WhatsApp: '+esc(c.whatsapp_number)+' · UPI: '+esc(c.upi_id)+'<br>'+c.redemptions.length+' redeemed coupon(s)</div></div><div class="claim-amount">'+money(c.redemptions.reduce((n,r)=>n+Number(r.reward_amount||0),0))+'</div></div><div class="claim-meta">'+(c.redemptions.length?'<b>Redeemed coupons:</b><br>'+c.redemptions.map(r=>esc(r.code)+' — '+money(r.reward_amount)+' — '+esc(date(r.redeemed_at))+(r.reward_claim_id?' · Included in claim':' · Not yet claimed')).join("<br>"):'No redeemed coupons yet.')+'</div></article>').join(""):'<p class="muted">No customer profiles found for this category.</p>';
   }
   async function refreshStats(){
     const [codes,claimRows,all,available,redeemed,pending]=await Promise.all([
@@ -74,7 +74,7 @@
   function renderClaims(){
     const term=$("claimSearch").value.trim().toLowerCase();
     const rows=claims.filter(c=>!term||[c.full_name,c.whatsapp_number,c.upi_id,c.firm_name,c.id].some(v=>String(v||"").toLowerCase().includes(term)));
-    $("couponClaims").innerHTML=rows.length?rows.map(c=>{
+    $("couponClaims").innerHTML=rows.length?rows.slice(0,2).map(c=>{
       const isDelivered=c.status==="reward_delivered",approved=c.status==="admin_pass"||isDelivered,linked=claimRedemptions[c.id]||[];
       return '<article class="claim-card"><div class="claim-head"><div><b>'+esc(c.full_name)+'</b><div class="claim-meta">'+esc(c.user_type.toUpperCase())+(c.firm_name?' · '+esc(c.firm_name):'')+'<br>WhatsApp: '+esc(c.whatsapp_number)+' · UPI: '+esc(c.upi_id)+'<br>Claim ID: '+esc(c.id)+' · '+esc(date(c.created_at))+'<br>'+esc(c.coupon_count)+' coupon(s)</div></div><div class="claim-amount">'+money(c.total_amount)+'</div></div><p class="claim-meta">✓ Validation Pass &nbsp; '+(approved?'✓ Admin Pass':'○ Admin Pass')+' &nbsp; '+(isDelivered?'✓ Reward Delivered':'○ Reward Delivered')+'<br>Status: <b>'+esc(c.status.replaceAll("_"," ").toUpperCase())+'</b></p>'+
       (c.transaction_reference?'<p class="claim-meta">Transaction: '+esc(c.transaction_reference)+'</p>':'')+
