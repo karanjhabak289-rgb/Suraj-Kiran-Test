@@ -8,13 +8,15 @@
 <link rel="stylesheet" href="styles.css">
 <style>
 .rewards-page{min-height:65vh;padding:56px 0 90px}.rewards-wrap{max-width:960px;margin:auto}.rewards-panel{background:#fff;border:1px solid var(--line);padding:clamp(20px,4vw,38px);margin:22px 0}.rewards-auth{max-width:540px}.rewards-auth label{display:block;font-weight:600;margin:18px 0 8px}.rewards-auth input{box-sizing:border-box;width:100%;padding:14px;border:1px solid var(--line);margin-top:7px}.rewards-message{font-size:14px;color:var(--muted);line-height:1.6}.rewards-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}.rewards-stat{padding:18px;border:1px solid var(--line);background:#fcfaf4}.rewards-stat span{display:block;color:var(--muted);font-size:13px}.rewards-stat strong{display:block;color:var(--green);font-size:26px;margin-top:6px}.reward-claim{background:#fff;border:1px solid var(--line);padding:20px;margin:14px 0}.reward-claim-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}.reward-claim-amount{font-size:24px;font-weight:800;color:var(--green)}.reward-claim-meta{font-size:13px;color:var(--muted);line-height:1.8;margin-top:8px}.reward-status{display:inline-block;border-radius:30px;padding:7px 12px;background:#f2f4ee;color:var(--green);font-size:12px;font-weight:700}.reward-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.reward-step{font-size:12px;border:1px solid var(--line);padding:7px 10px;border-radius:20px;color:var(--muted)}.reward-step.done{background:#edf5ed;border-color:#b8d2bb;color:var(--green)}.rewards-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.rewards-toolbar button{border:1px solid var(--line);background:#fff;color:var(--green);border-radius:30px;padding:11px 18px;font-weight:700;cursor:pointer}.rewards-empty{text-align:center;padding:30px 10px}@media(max-width:620px){.rewards-page{padding:28px 0 60px}.rewards-wrap>h1{font-size:42px!important}.rewards-stats{grid-template-columns:1fr}.rewards-stat strong{font-size:24px}}
+
+.rewards-auth{box-shadow:0 16px 45px rgba(25,45,28,.08);border-radius:18px}.rewards-auth input{border-radius:10px;font:inherit}.rewards-auth .btn{border-radius:999px}.rewards-page .eyebrow{letter-spacing:.14em}.rewards-stat{border-radius:14px}.reward-claim{border-radius:16px;box-shadow:0 8px 26px rgba(20,40,25,.04)}
 </style>
 </head>
 <body data-page="rewards">
 <header class="site-header"><div class="container nav">
 <button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
 <a class="brand" href="/"><img src="Logo-v2.webp" alt="Suraj Kiran" decoding="async"></a>
-<nav id="mainNav"><a href="/">Home</a><a href="products.html">Our Teas</a><a href="about.html">About Us</a><a href="contact.html">Contact</a><a href="my-orders.html">My Orders</a></nav>
+<nav id="mainNav"><a href="/">Home</a><a href="products.html">Our Teas</a><a href="about.html">About Us</a><a href="contact.html">Contact</a><a href="my-orders.html">My Orders</a><a class="active" href="my-rewards.html">My Rewards</a></nav>
 <div class="nav-actions"><a class="cart-link" href="cart.html">Bag <span id="cartCount">0</span></a></div>
 </div></header>
 <main class="rewards-page"><div class="container rewards-wrap">
@@ -22,8 +24,8 @@
 <p class="rewards-message">Track your coupon reward claims, approval and payment status.</p>
 <section id="rewardsAuth" class="rewards-panel rewards-auth">
 <h2>Sign in to view your rewards</h2>
-<p class="rewards-message">Enter the same email address linked to your coupon claims. We’ll send you a secure sign-in link.</p>
-<form id="rewardsEmailForm"><label for="rewardsEmail">Email address</label><input id="rewardsEmail" type="email" autocomplete="email" required placeholder="you@example.com"><button class="btn btn-primary full" id="rewardsSendLink" type="submit" style="margin-top:18px">Email me a sign-in link</button></form>
+<p class="rewards-message">Enter the same email address linked to your coupon claims. We’ll email you a 6-digit verification code.</p>
+<form id="rewardsEmailForm"><label for="rewardsEmail">Email address</label><input id="rewardsEmail" type="email" autocomplete="email" required placeholder="you@example.com"><button class="btn btn-primary full" id="rewardsSendLink" type="submit" style="margin-top:18px">Send verification code</button><div id="rewardsOtpArea" hidden><label for="rewardsOtp">6-digit verification code</label><input id="rewardsOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter 6-digit code"><button class="btn btn-primary full" id="rewardsVerifyOtp" type="button" style="margin-top:12px">Verify and view rewards</button></div></form>
 <p id="rewardsAuthMessage" class="rewards-message" role="status" aria-live="polite"></p>
 </section>
 <section id="rewardsContent" hidden>
