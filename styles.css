@@ -1200,3 +1200,10 @@ p {
 
 /* Festival greeting shown only after a successful order placement. */
 .festival-order-greeting{margin:0 0 18px;padding:16px 18px;border:1px solid #d8c58b;border-left:4px solid #b99a4d;border-radius:10px;background:#fbf7e9;color:#244b38;font-family:Georgia,serif;font-size:1.12rem;font-weight:600;line-height:1.5;}
+
+/* Customer account page */
+#accountCard{max-width:760px;margin:0 auto}
+#accountCard section[hidden],#accountCard form[hidden]{display:none!important}
+#accountCard .panel{padding:16px;border:1px solid var(--line);border-radius:12px}
+#accountCard .text-link{display:inline-block;margin:8px 0}
+#accountCard button+button{margin-left:8px}
