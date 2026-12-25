@@ -2,7 +2,7 @@
   const cfg=window.SURAJ_SUPABASE_CONFIG, $=id=>document.getElementById(id);
   if(!cfg?.url||!cfg?.publishableKey||!window.supabase?.createClient){$("couponLoginMessage").textContent="Supabase is not configured.";return;}
   const db=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-  let userType="all", claims=[], customers=[], couponRows=[], claimRedemptions={}, sessionUser=null;
+  let userType="all", claims=[], customers=[], couponRows=[], claimRedemptions={}, sessionUser=null, showAllCoupons=false;
   const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const money=v=>"₹"+Number(v||0).toLocaleString("en-IN",{maximumFractionDigits:2});
   const date=v=>v?new Date(v).toLocaleString("en-IN"):"—";
@@ -30,8 +30,11 @@
   function renderInventory(){
     const term=$("inventorySearch").value.trim().toLowerCase(), filter=$("inventoryStatus").value;
     const rows=couponRows.filter(c=>(filter==="all"||c.status===filter)&&(!term||c.code.toLowerCase().includes(term)));
-    $("inventoryStatusText").textContent=rows.length+" coupon(s) shown · "+couponRows.filter(c=>c.status==="available").length+" available · "+couponRows.filter(c=>c.status==="redeemed").length+" redeemed.";
-    $("couponInventory").innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Coupon code</th><th>Reward</th><th>Status</th><th>Created</th><th>Redeemed at</th></tr></thead><tbody>'+rows.map(c=>'<tr><td><b>'+esc(c.code)+'</b></td><td>'+money(c.reward_amount)+'</td><td>'+esc(c.status.toUpperCase())+'</td><td>'+esc(date(c.created_at))+'</td><td>'+esc(date(c.redeemed_at))+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No coupons match this filter.</p>';
+    const visibleRows=showAllCoupons?rows:rows.slice(0,10);
+    $("inventoryStatusText").textContent="Showing "+visibleRows.length+" of "+rows.length+" matching coupon(s) · "+couponRows.filter(c=>c.status==="available").length+" available · "+couponRows.filter(c=>c.status==="redeemed").length+" redeemed.";
+    $("toggleAllCoupons").hidden=rows.length<=10;
+    $("toggleAllCoupons").textContent=showAllCoupons?"Show latest 10":"View all coupons ("+rows.length+")";
+    $("couponInventory").innerHTML=visibleRows.length?'<div class="table-wrap"><table><thead><tr><th>Coupon code</th><th>Reward</th><th>Status</th><th>Created</th><th>Redeemed at</th></tr></thead><tbody>'+visibleRows.map(c=>'<tr><td><b>'+esc(c.code)+'</b></td><td>'+money(c.reward_amount)+'</td><td>'+esc(c.status.toUpperCase())+'</td><td>'+esc(date(c.created_at))+'</td><td>'+esc(date(c.redeemed_at))+'</td></tr>').join("")+'</tbody></table></div>':'<p class="muted">No coupons match this filter.</p>';
   }
   function renderCustomers(){
     const rows=customers.filter(c=>userType==="all"||c.user_type===userType);
@@ -131,7 +134,7 @@
     }
   });
   document.querySelectorAll("[data-user-type]").forEach(b=>b.addEventListener("click",()=>{userType=b.dataset.userType;document.querySelectorAll("[data-user-type]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderCustomers();void refreshClaims();}));
-  $("inventoryStatus").addEventListener("change",renderInventory);$("inventorySearch").addEventListener("input",renderInventory);
+  $("inventoryStatus").addEventListener("change",renderInventory);$("inventorySearch").addEventListener("input",renderInventory);$("toggleAllCoupons").addEventListener("click",()=>{showAllCoupons=!showAllCoupons;renderInventory();});
   $("claimStatus").addEventListener("change",refreshClaims);$("claimSearch").addEventListener("input",renderClaims);
   $("showAllTransactions").addEventListener("click",()=>{$("claimStatus").value="all";void refreshClaims();});
   $("couponRefresh").addEventListener("click",refreshAll);
