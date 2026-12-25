@@ -72,7 +72,7 @@
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status("Enter a valid email address."); return; }
     $("sendOtp").disabled = true;
     status("Sending verification code…");
-    const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: "https://karanjhabak289-rgb.github.io/Suraj-Kiran-Test/redeem-coupon.html?auth_flow=rewards" } });
     $("sendOtp").disabled = false;
     if (error) { status("Could not send the email code: " + error.message); return; }
     $("otpEntry").hidden = false;
