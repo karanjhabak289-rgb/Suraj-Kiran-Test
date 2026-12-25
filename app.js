@@ -1293,6 +1293,15 @@ function setupNavigation() {
     mainNav.appendChild(ordersLink);
   }
 
+  // Customer rewards are a separate destination; existing order tracking is unchanged.
+  if (mainNav && !mainNav.querySelector('[data-my-rewards-link]')) {
+    const rewardsLink = document.createElement("a");
+    rewardsLink.href = "my-rewards.html";
+    rewardsLink.textContent = "My Rewards";
+    rewardsLink.dataset.myRewardsLink = "true";
+    mainNav.appendChild(rewardsLink);
+  }
+
   if (menuButton && mainNav) {
     menuButton.addEventListener("click", function () {
       mainNav.classList.toggle("open");
