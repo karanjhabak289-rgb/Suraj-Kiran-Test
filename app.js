@@ -1065,7 +1065,7 @@ function ensureCheckout(hasItems) {
         <label id="checkoutMobileField">Mobile Number<input id="customerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
         <label id="checkoutEmailField">Email Address<input id="customerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
         <div class="wallet-checkout-box" style="border:1px solid #d8dfd2;padding:16px;border-radius:10px;margin:18px 0">
-          <h3 style="margin:0 0 6px;color:#173f2c;display:flex;align-items:center;gap:9px"><span aria-hidden="true">👛</span> Suraj Wallet</h3>
+          <h3 style="margin:0 0 6px;color:#173f2c;display:flex;align-items:center;gap:9px"><svg aria-hidden="true" viewBox="0 0 48 40" width="38" height="32" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex:none;stroke:#17432f;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round"><path d="M8 10V7.5C8 5.6 9.6 4 11.5 4H39c2.2 0 4 1.8 4 4v24c0 2.2-1.8 4-4 4H10c-3.3 0-6-2.7-6-6V12c0-2.2 1.8-4 4-4h31"/><path d="M32 17h11v12H32a6 6 0 0 1 0-12Z"/><path d="M35 23h.1"/></svg> Suraj Wallet</h3>
           <p class="small muted" style="margin:0 0 10px">Available wallet amount: <strong id="skWalletAvailableAmount">₹0</strong></p>
           <div id="skWalletOtpControls">
             <button type="button" class="btn btn-ghost" id="skWalletSendOtp">Send email verification code</button>
