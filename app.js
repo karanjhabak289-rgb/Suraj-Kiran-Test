@@ -1112,7 +1112,20 @@ function ensureCheckout(hasItems) {
       const {data:profile,error:profileError}=await db.from("customer_profiles")
         .select("customer_name,phone,full_address,postal_code")
         .eq("id",user.id).maybeSingle();
-      if(profileError){console.warn("Saved account details could not be loaded.",profileError);return;}
+      if(profileError){
+        console.warn("Saved account details could not be loaded.",profileError);
+        const walletAuthMessage=checkout.querySelector("#skWalletAuthMessage");
+        const walletSend=checkout.querySelector("#skWalletSendOtp");
+        const walletOtpLabel=checkout.querySelector("#skWalletOtp")?.closest("label");
+        const walletVerify=checkout.querySelector("#skWalletVerifyOtp");
+        if(walletSend)walletSend.hidden=true;
+        if(walletOtpLabel)walletOtpLabel.hidden=true;
+        if(walletVerify)walletVerify.hidden=true;
+        if(walletAuthMessage)walletAuthMessage.textContent="✓ You are signed in. You can still apply a redeemed coupon using this account.";
+        const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
+        message.textContent="You are signed in. Please enter or confirm your delivery details.";
+        return;
+      }
       if(profile){
         checkout.querySelector("#customerName").value=profile.customer_name||"";
         checkout.querySelector("#customerMobile").value=profile.phone||"";
@@ -1121,13 +1134,32 @@ function ensureCheckout(hasItems) {
         const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
         message.textContent="Welcome back! Your saved delivery details have been filled in.";
       } else {
-        message.textContent="You are signed in. Add your delivery details and they can be saved to your account.";
+        const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
+        message.textContent="You are signed in. Add your delivery details once and they will be saved to your account after checkout.";
       }
+      const walletAuthMessage=checkout.querySelector("#skWalletAuthMessage");
+      const walletOtpLabel=checkout.querySelector("#skWalletOtp")?.closest("label");
+      const walletSend=checkout.querySelector("#skWalletSendOtp");
+      const walletVerify=checkout.querySelector("#skWalletVerifyOtp");
+      if(walletSend)walletSend.hidden=true;
+      if(walletOtpLabel)walletOtpLabel.hidden=true;
+      if(walletVerify)walletVerify.hidden=true;
+      if(walletAuthMessage)walletAuthMessage.textContent="✓ You are signed in. Your Suraj Wallet can be used with this account.";
     }
     void fillSavedAccountDetails();
     db.auth.onAuthStateChange((_event,session)=>{
       if(session?.user)void fillSavedAccountDetails();
-      else {const emailInput=checkout.querySelector("#customerEmail");if(emailInput)emailInput.readOnly=false;}
+      else {
+        const emailInput=checkout.querySelector("#customerEmail");if(emailInput)emailInput.readOnly=false;
+        const walletSend=checkout.querySelector("#skWalletSendOtp");
+        const walletOtpLabel=checkout.querySelector("#skWalletOtp")?.closest("label");
+        const walletVerify=checkout.querySelector("#skWalletVerifyOtp");
+        if(walletSend)walletSend.hidden=false;
+        if(walletOtpLabel)walletOtpLabel.hidden=false;
+        if(walletVerify)walletVerify.hidden=false;
+        const walletAuthMessage=checkout.querySelector("#skWalletAuthMessage");
+        if(walletAuthMessage)walletAuthMessage.textContent="Sign in with the email linked to your redeemed coupon to apply it here.";
+      }
     });
     let walletCouponApplied = null;
     let walletDiscountAmount = 0;
@@ -1392,8 +1424,9 @@ document.addEventListener("scroll", function (event) {
 function setupNavigation() {
   const menuButton = document.getElementById("menuBtn");
   const mainNav = document.getElementById("mainNav");
+  const navActions = document.querySelector(".nav-actions");
 
-  // Add a consistent customer order-history link to the main navigation.
+  // Keep the shared customer links consistent across every page.
   if (mainNav && !mainNav.querySelector('[data-my-orders-link]')) {
     const ordersLink = document.createElement("a");
     ordersLink.href = "my-orders.html";
@@ -1402,20 +1435,99 @@ function setupNavigation() {
     mainNav.appendChild(ordersLink);
   }
 
-  if (menuButton && mainNav) {
+  if (navActions && !navActions.querySelector(".account-nav-link")) {
+    const accountLink = document.createElement("a");
+    accountLink.className = "account-nav-link";
+    accountLink.href = "my-account.html";
+    accountLink.textContent = "Login";
+    accountLink.title = "Customer Login";
+    navActions.insertBefore(accountLink, navActions.firstChild);
+  }
+
+  if (navActions && !navActions.querySelector(".wallet-nav-link")) {
+    const walletLink = document.createElement("a");
+    walletLink.className = "wallet-nav-link";
+    walletLink.href = "my-rewards.html";
+    walletLink.title = "Suraj Wallet";
+    walletLink.setAttribute("aria-label", "Open Suraj Wallet");
+    walletLink.innerHTML = '<span>Wallet</span>';
+    const bag = navActions.querySelector(".cart-link");
+    navActions.insertBefore(walletLink, bag || null);
+  }
+
+  // On phones, show the customer's short greeting directly below the menu icon.
+  if (menuButton && !document.querySelector(".customer-mobile-greeting")) {
+    const greeting = document.createElement("a");
+    greeting.className = "customer-mobile-greeting";
+    greeting.href = "my-account.html";
+    greeting.textContent = "Login";
+    menuButton.insertAdjacentElement("afterend", greeting);
+  }
+
+  if (!document.getElementById("customerHeaderStyle")) {
+    const style = document.createElement("style");
+    style.id = "customerHeaderStyle";
+    style.textContent = `
+      .customer-mobile-greeting{display:none}
+      @media(max-width:700px){
+        .site-header .nav{position:relative}
+        .site-header .account-nav-link{display:none!important}
+        .customer-mobile-greeting{display:block;position:absolute;left:14px;top:calc(100% - 17px);z-index:5;color:#244b34;font:700 12px/1.2 Inter,sans-serif;text-decoration:none;white-space:nowrap}
+      }
+      .account-nav-link[data-customer-signed-in="true"]{white-space:nowrap}
+    `;
+    document.head.appendChild(style);
+  }
+
+  // One persistent Supabase session powers the account greeting, wallet and checkout.
+  const cfg = window.SURAJ_SUPABASE_CONFIG;
+  if (cfg?.url && cfg?.publishableKey && window.supabase?.createClient) {
+    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(
+      cfg.url, cfg.publishableKey,
+      {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}
+    ));
+    let identityRequest = 0;
+    const paintIdentity = async user => {
+      const request = ++identityRequest;
+      let firstName = "";
+      if (user) {
+        try {
+          const {data} = await db.from("customer_profiles")
+            .select("customer_name").eq("id", user.id).maybeSingle();
+          if (request !== identityRequest) return;
+          firstName = String(data?.customer_name || user.user_metadata?.full_name ||
+            user.user_metadata?.name || "").trim().split(/\\s+/)[0];
+        } catch (_) {}
+        if (!firstName) firstName = String(user.email || "").split("@")[0].split(/[._-]/)[0];
+      }
+      if (request !== identityRequest) return;
+      const label = user ? "Hi " + (firstName || "there") : "Login";
+      document.querySelectorAll(".account-nav-link,.customer-mobile-greeting").forEach(link => {
+        link.textContent = label;
+        link.title = user ? "Signed-in customer account" : "Customer Login";
+        link.dataset.customerSignedIn = user ? "true" : "false";
+      });
+    };
+    db.auth.getSession().then(({data,error}) => {
+      if (!error) void paintIdentity(data?.session?.user || null);
+    });
+    db.auth.onAuthStateChange((_event, session) => {
+      window.setTimeout(() => void paintIdentity(session?.user || null), 0);
+    });
+  }
+
+  if (menuButton && mainNav && !menuButton.dataset.navigationBound) {
+    menuButton.dataset.navigationBound = "true";
     menuButton.addEventListener("click", function () {
       mainNav.classList.toggle("open");
-
-      menuButton.setAttribute(
-        "aria-expanded",
-        mainNav.classList.contains("open") ? "true" : "false"
-      );
+      menuButton.setAttribute("aria-expanded",
+        mainNav.classList.contains("open") ? "true" : "false");
     });
   }
 
   const searchButton = document.getElementById("searchBtn");
-
-  if (searchButton) {
+  if (searchButton && !searchButton.dataset.searchBound) {
+    searchButton.dataset.searchBound = "true";
     searchButton.addEventListener("click", function () {
       window.location.href = "products.html";
     });
