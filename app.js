@@ -1281,57 +1281,65 @@ function setupNavigation() {
     mainNav.appendChild(rewardsLink);
   }
 
-  // Show Login / Hi Firstname directly below the hamburger on mobile.
+  // Use the same first-name greeting on mobile and desktop.
   const navContainer = document.querySelector(".nav");
-  if (navContainer && menuButton) {
-    let customerNavLink = navContainer.querySelector("[data-customer-nav-link]");
-    if (!customerNavLink) {
-      customerNavLink = document.createElement("a");
-      customerNavLink.dataset.customerNavLink = "true";
-      customerNavLink.href = "account.html";
-      customerNavLink.className = "mobile-customer-link";
-      customerNavLink.textContent = "Login";
-      menuButton.insertAdjacentElement("afterend", customerNavLink);
-    }
-    const setCustomerLabel = async (user) => {
-      if (!user) { customerNavLink.textContent = "Login"; return; }
-      let displayName = user.user_metadata?.full_name || user.user_metadata?.name || "";
-      try {
-        const cfg = window.SURAJ_SUPABASE_CONFIG;
-        if (cfg?.url && cfg?.publishableKey && window.supabase?.createClient) {
-          const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
-          const { data } = await db.from("customer_profiles").select("customer_name").eq("id", user.id).maybeSingle();
-          if (data?.customer_name) displayName = data.customer_name;
-        }
-      } catch (error) { console.warn("Customer menu name could not be loaded.", error); }
-      const firstName = String(displayName || user.email?.split("@")[0] || "there").trim().split(/\\s+/)[0];
-      customerNavLink.textContent = "Hi " + firstName;
-    };
-    const cfg = window.SURAJ_SUPABASE_CONFIG;
-    if (cfg?.url && cfg?.publishableKey && window.supabase?.createClient) {
-      const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
-      db.auth.getSession().then(({ data }) => setCustomerLabel(data?.session?.user || null));
-      db.auth.onAuthStateChange((_event, session) => setCustomerLabel(session?.user || null));
-    }
+  const navActions = document.querySelector(".nav-actions");
+  let customerNavLink = navContainer?.querySelector("[data-customer-nav-link]");
+  if (navContainer && menuButton && !customerNavLink) {
+    customerNavLink = document.createElement("a");
+    customerNavLink.dataset.customerNavLink = "true";
+    customerNavLink.href = "account.html";
+    customerNavLink.className = "mobile-customer-link";
+    customerNavLink.textContent = "Login";
+    menuButton.insertAdjacentElement("afterend", customerNavLink);
   }
 
-  // Keep Account, Wallet and Bag visible in the same order on every page.
-  const navActions = document.querySelector(".nav-actions");
+  let accountLink = navActions?.querySelector('a[href="account.html"]');
+  if (navActions && !accountLink) {
+    accountLink = document.createElement("a");
+    accountLink.href = "account.html";
+    accountLink.className = "cart-link account-link";
+    if (bagLink) navActions.insertBefore(accountLink, bagLink);
+    else navActions.appendChild(accountLink);
+  }
+  if (accountLink) accountLink.classList.add("account-link");
+
+  const setCustomerLabel = async (user) => {
+    const label = user ? "Hi " : "Login";
+    if (!user) {
+      if (customerNavLink) customerNavLink.textContent = "Login";
+      if (accountLink) accountLink.textContent = "Login";
+      return;
+    }
+    let displayName = user.user_metadata?.full_name || user.user_metadata?.name || "";
+    try {
+      const cfg = window.SURAJ_SUPABASE_CONFIG;
+      if (cfg?.url && cfg?.publishableKey && window.supabase?.createClient) {
+        const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+        const { data } = await db.from("customer_profiles").select("customer_name").eq("id", user.id).maybeSingle();
+        if (data?.customer_name) displayName = data.customer_name;
+      }
+    } catch (error) { console.warn("Customer menu name could not be loaded.", error); }
+    // Split on normal whitespace so "Ram Kumar" becomes "Hi Ram".
+    const firstName = String(displayName || user.email?.split("@")[0] || "there").trim().split(/\s+/)[0];
+    const greeting = label + firstName;
+    if (customerNavLink) customerNavLink.textContent = greeting;
+    if (accountLink) accountLink.textContent = greeting;
+  };
+
+  const cfg = window.SURAJ_SUPABASE_CONFIG;
+  if (cfg?.url && cfg?.publishableKey && window.supabase?.createClient) {
+    const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+    db.auth.getSession().then(({ data }) => setCustomerLabel(data?.session?.user || null));
+    db.auth.onAuthStateChange((_event, session) => setCustomerLabel(session?.user || null));
+  } else {
+    if (customerNavLink) customerNavLink.textContent = "Login";
+    if (accountLink) accountLink.textContent = "Login";
+  }
+
+  // Keep Wallet and Bag visible in the same order on every page.
   if (navActions) {
     const bagLink = navActions.querySelector('a[href="cart.html"]');
-    let accountLink = navActions.querySelector('a[href="account.html"]');
-    if (!accountLink) {
-      accountLink = document.createElement("a");
-      accountLink.href = "account.html";
-      accountLink.className = "cart-link account-link";
-      accountLink.textContent = "Account";
-      if (bagLink) navActions.insertBefore(accountLink, bagLink);
-      else navActions.appendChild(accountLink);
-    } else {
-      accountLink.textContent = "Account";
-      accountLink.classList.add("account-link");
-    }
-
     let walletLink = navActions.querySelector('[data-wallet-link]');
     if (!walletLink) {
       walletLink = document.createElement("a");
