@@ -1217,13 +1217,27 @@ function ensureCheckout(hasItems) {
         renderCart();return;
       }
       if(!(await walletSessionMatchesEmail())){walletUseToggle.checked=false;walletCouponMessage.textContent="Please sign in to the account holding these wallet rewards.";return;}
-      const selected=availableWalletCoupons[0];
-      if(!selected){walletUseToggle.checked=false;walletCouponMessage.textContent="No available wallet reward.";return;}
-      walletCouponMessage.textContent="Applying wallet reward…";
-      const {data,error}=await db.rpc("validate_wallet_coupon",{p_code:selected.coupon_code});
-      if(error||!data?.valid){walletUseToggle.checked=false;walletCouponApplied=null;walletDiscountAmount=0;window.SURAJ_WALLET_DISCOUNT=0;walletCouponMessage.textContent=error?.message||data?.message||"This wallet reward is unavailable.";renderCart();await loadAvailableWalletCoupons();return;}
-      walletCouponApplied=selected.coupon_code;walletDiscountAmount=Number(data.amount)||0;window.SURAJ_WALLET_DISCOUNT=walletDiscountAmount;
-      walletCouponMessage.textContent="Wallet reward applied: "+rupees(Math.min(walletDiscountAmount,cartSummary().total))+". One coupon can be used per order.";
+      if(!availableWalletCoupons.length){walletUseToggle.checked=false;walletCouponMessage.textContent="No available wallet reward.";return;}
+      walletCouponMessage.textContent="Applying your available wallet balance…";
+      const verified=[];
+      for(const coupon of availableWalletCoupons){
+        const {data,error}=await db.rpc("validate_wallet_coupon",{p_code:coupon.coupon_code});
+        if(error||!data?.valid){
+          walletUseToggle.checked=false;walletCouponApplied=null;walletDiscountAmount=0;window.SURAJ_WALLET_DISCOUNT=0;
+          walletCouponMessage.textContent=error?.message||data?.message||"A wallet reward is unavailable.";
+          renderCart();await loadAvailableWalletCoupons();return;
+        }
+        verified.push({code:coupon.coupon_code,amount:Number(data.amount)||0});
+      }
+      const walletTotal=verified.reduce((sum,c)=>sum+c.amount,0);
+      const subtotal=cartSummary().total;
+      if(walletTotal>subtotal){
+        walletUseToggle.checked=false;walletCouponMessage.textContent="Your wallet balance is greater than this order subtotal. Add products or untick to leave rewards unused.";
+        return;
+      }
+      walletCouponApplied=verified.map(c=>c.code).join(",");
+      walletDiscountAmount=walletTotal;window.SURAJ_WALLET_DISCOUNT=walletDiscountAmount;
+      walletCouponMessage.textContent="Full wallet balance applied: "+rupees(walletDiscountAmount)+".";
       renderCart();
     });
 
