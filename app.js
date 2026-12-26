@@ -138,35 +138,56 @@ const PRODUCT_SEO_COPY = {
 async function loadProductsFromSupabase() {
   const cfg = window.SURAJ_SUPABASE_CONFIG;
   if (!cfg?.url || !cfg?.publishableKey || !window.supabase?.createClient) return;
+
   try {
     const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
-    const { data: packStockRows, error: packStockError } = await db.from("product_size_stock").select("product_id,pack_grams,stock_quantity");
+
+    // Catalogue and pack-stock data are independent reads. Start them together
+    // so the homepage does not wait for the stock request before requesting products.
+    const stockRequest = db.from("product_size_stock")
+      .select("product_id,pack_grams,stock_quantity");
+
+    const productSelect = "id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,weight_grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity";
+    const legacyProductSelect = "id,slug,name,price,description,image_url,is_active,category,unit,grams,weight_grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity";
+
+    const productRequest = (async () => {
+      let result = await db.from("products")
+        .select(productSelect)
+        .eq("is_active", true)
+        .order("name", { ascending: true });
+
+      // Keep compatibility with databases that do not yet have price_basis_grams.
+      if (result.error && /price_basis_grams/i.test(result.error.message || "")) {
+        result = await db.from("products")
+          .select(legacyProductSelect)
+          .eq("is_active", true)
+          .order("name", { ascending: true });
+      }
+      return result;
+    })();
+
+    const [stockResult, productResult] = await Promise.all([stockRequest, productRequest]);
+    const { data: packStockRows, error: packStockError } = stockResult;
+    const { data, error } = productResult;
+
     const sizeStockByProduct = new Map();
     if (!packStockError) (packStockRows || []).forEach(item => {
-      const current=sizeStockByProduct.get(item.product_id)||{};
-      current[String(Number(item.pack_grams))]=Number(item.stock_quantity)||0;
-      sizeStockByProduct.set(item.product_id,current);
+      const current = sizeStockByProduct.get(item.product_id) || {};
+      current[String(Number(item.pack_grams))] = Number(item.stock_quantity) || 0;
+      sizeStockByProduct.set(item.product_id, current);
     });
-    let { data, error } = await db.from("products")
-      .select("id,slug,name,price,price_basis_grams,description,image_url,is_active,category,unit,grams,weight_grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
-      .eq("is_active", true)
-      .order("name", { ascending: true });
-    if (error && /price_basis_grams/i.test(error.message || "")) {
-      ({ data, error } = await db.from("products")
-        .select("id,slug,name,price,description,image_url,is_active,category,unit,grams,weight_grams,sizes,images,size_images,short_description,highlights,in_stock,stock_quantity")
-        .eq("is_active", true)
-        .order("name", { ascending: true }));
-    }
+
     if (error) throw error;
     if (!Array.isArray(data) || !data.length) return;
+
     PRODUCTS = data.map(row => ({
       id: row.slug || row.id,
       dbId: row.id,
       name: row.name,
       category: row.category || "",
       price: Number(row.price),
-      priceBasisGrams: Number(row.price_basis_grams || (row.slug==="premium-chai"?1000:(row.grams||row.weight_grams||100))),
-      sizes: [...new Set([...(Array.isArray(row.sizes)?row.sizes.map(Number):[]),...Object.keys(sizeStockByProduct.get(row.id)||{}).map(Number)].filter(value=>Number.isInteger(value)&&value>0))].sort((a,b)=>a-b).length ? [...new Set([...(Array.isArray(row.sizes)?row.sizes.map(Number):[]),...Object.keys(sizeStockByProduct.get(row.id)||{}).map(Number)].filter(value=>Number.isInteger(value)&&value>0))].sort((a,b)=>a-b) : undefined,
+      priceBasisGrams: Number(row.price_basis_grams || (row.slug === "premium-chai" ? 1000 : (row.grams || row.weight_grams || 100))),
+      sizes: [...new Set([...(Array.isArray(row.sizes) ? row.sizes.map(Number) : []), ...Object.keys(sizeStockByProduct.get(row.id) || {}).map(Number)].filter(value => Number.isInteger(value) && value > 0))].sort((a, b) => a - b).length ? [...new Set([...(Array.isArray(row.sizes) ? row.sizes.map(Number) : []), ...Object.keys(sizeStockByProduct.get(row.id) || {}).map(Number)].filter(value => Number.isInteger(value) && value > 0))].sort((a, b) => a - b) : undefined,
       unit: row.unit || undefined,
       grams: row.grams ? Number(row.grams) : Number(row.weight_grams),
       images: Array.isArray(row.images) ? row.images : (row.image_url ? [row.image_url] : []),
@@ -175,7 +196,7 @@ async function loadProductsFromSupabase() {
       desc: row.short_description || row.description || "",
       description: row.description || "",
       highlights: Array.isArray(row.highlights) ? row.highlights : [],
-      inStock: row.in_stock !== false && (Object.keys(sizeStockByProduct.get(row.id)||{}).length ? Object.values(sizeStockByProduct.get(row.id)).some(quantity=>Number(quantity)>0) : Number(row.stock_quantity||0)>0)
+      inStock: row.in_stock !== false && (Object.keys(sizeStockByProduct.get(row.id) || {}).length ? Object.values(sizeStockByProduct.get(row.id)).some(quantity => Number(quantity) > 0) : Number(row.stock_quantity || 0) > 0)
     }));
     window.SURAJ_PRODUCTS = PRODUCTS;
   } catch (error) {
