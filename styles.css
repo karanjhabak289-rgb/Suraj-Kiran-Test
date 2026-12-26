@@ -1211,3 +1211,7 @@ p {
 
 .account-nav-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 9px;color:var(--green);text-decoration:none;font:700 12px Montserrat,sans-serif;letter-spacing:.03em;border-radius:9px}
 .account-nav-link:hover{background:#edf3ea}
+
+/* Customer sign-in shortcut */
+.mobile-account-nav-link{display:none;color:var(--green);font:700 13px Montserrat,sans-serif;text-decoration:none;padding:8px 12px;border-radius:8px}
+@media(max-width:560px){.mobile-account-nav-link{display:block;position:absolute;top:68px;left:54px;z-index:1001;background:#fff;box-shadow:0 3px 12px #0001}.nav-actions .account-nav-link{display:none}}
