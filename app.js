@@ -1422,7 +1422,7 @@ function setupNavigation() {
     let firstName = user.email?.split("@")[0] || "there";
     try {
       const {data} = await db.from("customer_profiles").select("customer_name").eq("id", user.id).maybeSingle();
-      if (data?.customer_name) firstName = data.customer_name.trim().split(/\\s+/)[0] || firstName;
+      if (data?.customer_name) firstName = data.customer_name.trim().split(/\s+/)[0] || firstName;
     } catch (_) {}
     links.forEach(link => { link.textContent = "Hi " + firstName; link.href = "my-account.html"; });
   }
