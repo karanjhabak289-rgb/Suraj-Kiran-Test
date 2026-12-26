@@ -1055,10 +1055,15 @@ function ensureCheckout(hasItems) {
     checkout.innerHTML = `
       <h2>Cash on Delivery Checkout</h2>
       <p>Cash on Delivery only. A fixed ₹40 COD charge is added to every order. Online payment is currently unavailable.</p>
+      <div id="skSavedDeliverySummary" hidden style="border:1px solid #d8dfd2;padding:14px;border-radius:10px;margin:16px 0;background:#f7faf5">
+        <strong>Delivery details saved to your account</strong>
+        <p id="skSavedDeliveryText" class="small muted" style="margin:8px 0"></p>
+        <a href="my-account.html" class="small">Edit details in My Account</a>
+      </div>
       <form id="skCustomerForm">
-        <label>Full Name<input id="customerName" type="text" required maxlength="100" autocomplete="name" placeholder="Your full name"></label>
-        <label>Mobile Number<input id="customerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
-        <label>Email Address<input id="customerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+        <label id="checkoutNameField">Full Name<input id="customerName" type="text" required maxlength="100" autocomplete="name" placeholder="Your full name"></label>
+        <label id="checkoutMobileField">Mobile Number<input id="customerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" placeholder="10-digit mobile number"></label>
+        <label id="checkoutEmailField">Email Address<input id="customerEmail" type="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
         <div class="wallet-checkout-box" style="border:1px solid #d8dfd2;padding:16px;border-radius:10px;margin:18px 0">
           <h3 style="margin:0 0 10px;color:#173f2c">Use Suraj Wallet</h3>
           <p class="small muted">Verify the email linked to your Suraj Wallet, then apply one unused redeemed coupon.</p>
@@ -1072,9 +1077,9 @@ function ensureCheckout(hasItems) {
           <button type="button" class="btn btn-primary" id="skWalletApply">Apply coupon</button>
           <p id="skWalletCouponMessage" class="small muted" role="status" aria-live="polite"></p>
         </div>
-        <label>Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
-        <label>PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
-        <label class="small"><input id="saveCustomerDetails" type="checkbox"> Save my details on this device for my next order</label>
+        <label id="checkoutAddressField">Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
+        <label id="checkoutPinField">PIN Code<input id="customerPin" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="6-digit PIN code"></label>
+        <label class="small" id="checkoutSaveDetailsField"><input id="saveCustomerDetails" type="checkbox"> Save my details on this device for my next order</label>
         <button type="submit" class="btn btn-primary full" id="skPlaceOrder">Place Order</button>
         <p class="small muted">Payment method: Cash on Delivery. Please pay the order amount in cash when it is delivered.</p>
       </form>
@@ -1121,9 +1126,16 @@ function ensureCheckout(hasItems) {
         checkout.querySelector("#customerAddress").value=profile.full_address||"";
         checkout.querySelector("#customerPin").value=profile.postal_code||"";
         const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
-        message.textContent="Welcome back! Your saved delivery details have been filled in.";
+        ["checkoutNameField","checkoutMobileField","checkoutEmailField","checkoutAddressField","checkoutPinField","checkoutSaveDetailsField"].forEach(id=>{const field=checkout.querySelector("#"+id);if(field)field.hidden=true;});
+        const deliverySummary=checkout.querySelector("#skSavedDeliverySummary");
+        const deliveryText=checkout.querySelector("#skSavedDeliveryText");
+        if(deliveryText)deliveryText.textContent=profile.customer_name+" · "+profile.phone+" · "+profile.full_address+" · "+profile.postal_code;
+        if(deliverySummary)deliverySummary.hidden=false;
+        message.textContent="Your saved delivery details will be used for this order.";
       } else {
-        message.textContent="You are signed in. Add your delivery details and they can be saved to your account.";
+        ["checkoutNameField","checkoutMobileField","checkoutEmailField","checkoutAddressField","checkoutPinField","checkoutSaveDetailsField"].forEach(id=>{const field=checkout.querySelector("#"+id);if(field)field.hidden=false;});
+        const deliverySummary=checkout.querySelector("#skSavedDeliverySummary");if(deliverySummary)deliverySummary.hidden=true;
+        message.textContent="Please add your delivery details once in My Account, then return here to place your order.";
       }
     }
     void fillSavedAccountDetails();
