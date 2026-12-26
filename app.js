@@ -1294,6 +1294,7 @@ function setupNavigation() {
     menuButton.insertAdjacentElement("afterend", customerNavLink);
   }
 
+  const bagLink = navActions?.querySelector('a[href="cart.html"]');
   let accountLink = navActions?.querySelector('a[href="account.html"]');
   if (navActions && !accountLink) {
     accountLink = document.createElement("a");
