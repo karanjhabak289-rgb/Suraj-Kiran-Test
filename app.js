@@ -1281,15 +1281,17 @@ function setupNavigation() {
     mainNav.appendChild(rewardsLink);
   }
 
-  // Show a compact Login / first-name greeting inside the mobile menu.
-  if (mainNav) {
-    let customerNavLink = mainNav.querySelector("[data-customer-nav-link]");
+  // Show Login / Hi Firstname directly below the hamburger on mobile.
+  const navContainer = document.querySelector(".nav");
+  if (navContainer && menuButton) {
+    let customerNavLink = navContainer.querySelector("[data-customer-nav-link]");
     if (!customerNavLink) {
       customerNavLink = document.createElement("a");
       customerNavLink.dataset.customerNavLink = "true";
       customerNavLink.href = "account.html";
       customerNavLink.className = "mobile-customer-link";
-      mainNav.insertBefore(customerNavLink, mainNav.firstChild);
+      customerNavLink.textContent = "Login";
+      menuButton.insertAdjacentElement("afterend", customerNavLink);
     }
     const setCustomerLabel = async (user) => {
       if (!user) { customerNavLink.textContent = "Login"; return; }
@@ -1310,8 +1312,6 @@ function setupNavigation() {
       const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
       db.auth.getSession().then(({ data }) => setCustomerLabel(data?.session?.user || null));
       db.auth.onAuthStateChange((_event, session) => setCustomerLabel(session?.user || null));
-    } else {
-      customerNavLink.textContent = "Login";
     }
   }
 
