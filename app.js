@@ -1393,6 +1393,45 @@ function setupNavigation() {
   const menuButton = document.getElementById("menuBtn");
   const mainNav = document.getElementById("mainNav");
 
+  // Customer sign-in shortcut: desktop in the action row, mobile directly below the menu button.
+  let accountLink = document.querySelector(".account-nav-link");
+  if (!accountLink) {
+    accountLink = document.createElement("a");
+    accountLink.className = "account-nav-link";
+    accountLink.href = "my-account.html";
+    accountLink.title = "My Account";
+    accountLink.textContent = "Login";
+    const actions = document.querySelector(".nav-actions");
+    if (actions) actions.insertBefore(accountLink, actions.firstChild);
+  }
+  let mobileAccountLink = document.querySelector(".mobile-account-nav-link");
+  if (!mobileAccountLink && menuButton) {
+    mobileAccountLink = document.createElement("a");
+    mobileAccountLink.className = "mobile-account-nav-link";
+    mobileAccountLink.href = "my-account.html";
+    mobileAccountLink.textContent = "Login";
+    menuButton.insertAdjacentElement("afterend", mobileAccountLink);
+  }
+  const cfg = window.SURAJ_SUPABASE_CONFIG;
+  const db = cfg?.url && cfg?.publishableKey && window.supabase?.createClient
+    ? (window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey, {auth:{persistSession:true,autoRefreshToken:true}})))
+    : null;
+  async function refreshCustomerGreeting(user) {
+    const links = [accountLink, mobileAccountLink].filter(Boolean);
+    if (!user) { links.forEach(link => { link.textContent = "Login"; link.href = "my-account.html"; }); return; }
+    let firstName = user.email?.split("@")[0] || "there";
+    try {
+      const {data} = await db.from("customer_profiles").select("customer_name").eq("id", user.id).maybeSingle();
+      if (data?.customer_name) firstName = data.customer_name.trim().split(/\\s+/)[0] || firstName;
+    } catch (_) {}
+    links.forEach(link => { link.textContent = "Hi " + firstName; link.href = "my-account.html"; });
+  }
+  if (db && !window.SURAJ_HEADER_AUTH_BOUND) {
+    window.SURAJ_HEADER_AUTH_BOUND = true;
+    db.auth.getSession().then(({data}) => refreshCustomerGreeting(data?.session?.user || null));
+    db.auth.onAuthStateChange((_event, session) => refreshCustomerGreeting(session?.user || null));
+  }
+
   // Add a consistent customer order-history link to the main navigation.
   if (mainNav && !mainNav.querySelector('[data-my-orders-link]')) {
     const ordersLink = document.createElement("a");
