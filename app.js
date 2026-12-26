@@ -1062,9 +1062,11 @@ function ensureCheckout(hasItems) {
         <div class="wallet-checkout-box" style="border:1px solid #d8dfd2;padding:16px;border-radius:10px;margin:18px 0">
           <h3 style="margin:0 0 10px;color:#173f2c">Use Suraj Wallet</h3>
           <p class="small muted">Verify the email linked to your Suraj Wallet, then apply one unused redeemed coupon.</p>
-          <button type="button" class="btn btn-ghost" id="skWalletSendOtp">Send email verification code</button>
-          <label class="small" style="margin-top:10px">6-digit verification code<input id="skWalletOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Enter OTP"></label>
-          <button type="button" class="btn btn-ghost" id="skWalletVerifyOtp">Verify email</button>
+          <div id="skWalletOtpControls">
+            <button type="button" class="btn btn-ghost" id="skWalletSendOtp">Send email verification code</button>
+            <label class="small" style="margin-top:10px">6-digit verification code<input id="skWalletOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Enter OTP"></label>
+            <button type="button" class="btn btn-ghost" id="skWalletVerifyOtp">Verify email</button>
+          </div>
           <p id="skWalletAuthMessage" class="small muted" role="status" aria-live="polite"></p>
           <label class="small" style="margin-top:10px">Redeemed coupon code<input id="skWalletCouponCode" type="text" maxlength="64" autocomplete="off" placeholder="Enter your coupon code"></label>
           <button type="button" class="btn btn-primary" id="skWalletApply">Apply coupon</button>
@@ -1128,12 +1130,23 @@ function ensureCheckout(hasItems) {
     db.auth.onAuthStateChange((_event,session)=>{
       if(session?.user)void fillSavedAccountDetails();
       else {const emailInput=checkout.querySelector("#customerEmail");if(emailInput)emailInput.readOnly=false;}
+      void syncWalletVerificationState();
     });
     let walletCouponApplied = null;
     let walletDiscountAmount = 0;
     const walletAuthMessage = checkout.querySelector("#skWalletAuthMessage");
     const walletCouponMessage = checkout.querySelector("#skWalletCouponMessage");
+    const walletOtpControls = checkout.querySelector("#skWalletOtpControls");
     const walletEmail = () => checkout.querySelector("#customerEmail").value.trim().toLowerCase();
+    async function syncWalletVerificationState() {
+      const {data,error}=await db.auth.getSession();
+      const user=data?.session?.user;
+      const alreadyVerified=!error && !!user?.email_confirmed_at && user.email?.toLowerCase()===walletEmail();
+      if(walletOtpControls) walletOtpControls.hidden=alreadyVerified;
+      if(alreadyVerified) walletAuthMessage.textContent="Your account is already signed in and verified. No second OTP is needed.";
+      else if(walletOtpControls) walletAuthMessage.textContent="Verify the email linked to your Suraj Wallet to apply a redeemed coupon.";
+    }
+    void syncWalletVerificationState();
     const walletSessionMatchesEmail = async () => {
       const {data,error}=await db.auth.getSession();
       const user=data?.session?.user;
@@ -1156,6 +1169,8 @@ function ensureCheckout(hasItems) {
       b.disabled=false;
       if(error||!data?.user){walletAuthMessage.textContent="Verification failed: "+(error?.message||"Please try again.");return;}
       walletAuthMessage.textContent="Email verified. You can now apply your Suraj Wallet coupon.";
+      void syncWalletVerificationState();
+      void fillSavedAccountDetails();
     });
     checkout.querySelector("#skWalletCouponCode").addEventListener("input", () => {
       walletCouponApplied=null; walletDiscountAmount=0; window.SURAJ_WALLET_DISCOUNT=0;
