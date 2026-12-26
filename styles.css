@@ -1255,3 +1255,28 @@ p {
     border-radius:5px;
   }
 }
+
+
+/* Accessibility refinements: larger mobile hit areas and clearer text contrast. */
+@media (max-width: 900px) {
+  .icon-btn { display:inline-grid; place-items:center; min-width:44px; min-height:44px; }
+}
+.mobile-account-nav-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 12px; }
+.gallery-arrow { width:44px; height:44px; }
+.gallery-dot {
+  position:relative; flex:0 0 24px; width:24px; height:24px;
+  min-width:24px; min-height:24px; display:inline-grid; place-items:center;
+  border-radius:50%; background:transparent;
+}
+.gallery-dot::before { content:""; display:block; width:9px; height:9px; border-radius:50%; background:#64756b; }
+.gallery-dot.active::before { background:var(--green); }
+.hero-card span, .feature-no { color:#765719; }
+.gold { color:#e4c66e; }
+.product-card .festival-price-values del,
+.festival-price-values del,
+.cart-price-values del,
+.product-card del { color:#595959; }
+.footer h2 {
+  color:white; margin:0 0 14px; font:600 12px Montserrat,sans-serif;
+  letter-spacing:.12em; text-transform:uppercase;
+}
