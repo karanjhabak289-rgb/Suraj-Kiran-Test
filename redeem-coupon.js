@@ -38,7 +38,14 @@
     status("Email verified. Enter your coupon code. Your saved details have been loaded if available.");
   }
   async function refreshWallet() {
-    const { data, error } = await db.from("coupon_redemptions").select("reward_amount").is("reward_claim_id", null);
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    const userId = sessionData?.session?.user?.id;
+    if (sessionError || !userId) { status("Please sign in to view your wallet balance."); return; }
+    const { data, error } = await db.from("coupon_redemptions")
+      .select("reward_amount")
+      .eq("user_id", userId)
+      .is("reward_claim_id", null)
+      .is("used_for_order_id", null);
     if (error) { status("Coupon redeemed, but wallet could not be refreshed: " + error.message); return; }
     const rows = data || [];
     const total = rows.reduce((sum, row) => sum + Number(row.reward_amount || 0), 0);
