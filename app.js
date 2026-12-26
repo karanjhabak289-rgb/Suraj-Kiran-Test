@@ -1126,14 +1126,14 @@ function ensureCheckout(hasItems) {
         checkout.querySelector("#customerAddress").value=profile.full_address||"";
         checkout.querySelector("#customerPin").value=profile.postal_code||"";
         const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
-        ["checkoutNameField","checkoutMobileField","checkoutEmailField","checkoutAddressField","checkoutPinField","checkoutSaveDetailsField"].forEach(id=>{const field=checkout.querySelector("#"+id);if(field)field.hidden=true;});
+        ["checkoutNameField","checkoutMobileField","checkoutEmailField","checkoutAddressField","checkoutPinField","checkoutSaveDetailsField"].forEach(id=>{const field=checkout.querySelector("#"+id);if(field){field.hidden=true;field.style.setProperty("display","none","important");}});
         const deliverySummary=checkout.querySelector("#skSavedDeliverySummary");
         const deliveryText=checkout.querySelector("#skSavedDeliveryText");
         if(deliveryText)deliveryText.textContent=profile.customer_name+" · "+profile.phone+" · "+profile.full_address+" · "+profile.postal_code;
         if(deliverySummary)deliverySummary.hidden=false;
         message.textContent="Your saved delivery details will be used for this order.";
       } else {
-        ["checkoutNameField","checkoutMobileField","checkoutEmailField","checkoutAddressField","checkoutPinField","checkoutSaveDetailsField"].forEach(id=>{const field=checkout.querySelector("#"+id);if(field)field.hidden=false;});
+        ["checkoutNameField","checkoutMobileField","checkoutEmailField","checkoutAddressField","checkoutPinField","checkoutSaveDetailsField"].forEach(id=>{const field=checkout.querySelector("#"+id);if(field){field.hidden=false;field.style.removeProperty("display");}});
         const deliverySummary=checkout.querySelector("#skSavedDeliverySummary");if(deliverySummary)deliverySummary.hidden=true;
         message.textContent="Please add your delivery details once in My Account, then return here to place your order.";
       }
