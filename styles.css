@@ -1215,3 +1215,23 @@ p {
 /* Customer sign-in shortcut */
 .mobile-account-nav-link{display:none;color:var(--green);font:700 13px Montserrat,sans-serif;text-decoration:none;padding:8px 12px;border-radius:8px}
 @media(max-width:560px){.mobile-account-nav-link{display:block;position:absolute;top:68px;left:54px;z-index:1001;background:#fff;box-shadow:0 3px 12px #0001}.nav-actions .account-nav-link{display:none}}
+
+/* Keep the signed-in greeting directly beneath the mobile hamburger, inside the header. */
+@media(max-width:560px){
+  .nav{position:relative}
+  .mobile-account-nav-link{
+    position:absolute;
+    top:50px;
+    left:0;
+    margin:0;
+    z-index:21;
+    display:block;
+    padding:4px 8px;
+    font-size:11px;
+    line-height:1.2;
+    border-radius:6px;
+    background:#fff;
+    box-shadow:0 2px 7px rgba(0,0,0,.10);
+    white-space:nowrap;
+  }
+}
