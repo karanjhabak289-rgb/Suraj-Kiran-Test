@@ -43,6 +43,26 @@
 .rewards-empty{text-align:center;padding:42px 24px}
 @media(max-width:650px){.rewards-page{padding:32px 0 64px}.rewards-hero{align-items:flex-start}.rewards-hero-mark{width:70px;height:70px;font-size:32px}.rewards-stats{grid-template-columns:1fr 1fr}.rewards-stat:last-child{grid-column:1/-1}.reward-claim{padding:18px}.reward-steps{grid-template-columns:1fr;gap:8px}.reward-step{padding-top:8px}}
 
+
+/* Redeemed coupon wallet — follows the live site layout */
+.redeemed-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:38px 0 16px}
+.redeemed-heading h2{font:700 clamp(34px,5vw,48px)/1.1 'Playfair Display',Georgia,serif;color:#183c2a;margin:0}
+.redeemed-heading .btn{white-space:nowrap}
+.coupon-summary{font-size:14px;color:#68736b;margin:0 0 20px}
+.redeemed-coupon-list{display:grid;gap:16px}
+.redeemed-coupon{background:#fff;border:1px solid #e5e9df;border-radius:20px;padding:24px;box-shadow:0 8px 28px rgba(27,54,35,.045)}
+.redeemed-coupon-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
+.redeemed-coupon-code{font:700 17px Montserrat,sans-serif;color:#202b24;margin:0}
+.redeemed-coupon-date{font-size:13px;color:#788078;margin:12px 0 0}
+.redeemed-coupon-amount{font:800 28px Montserrat,sans-serif;color:#1f432f;white-space:nowrap}
+.redeemed-coupon-status{display:inline-flex;border-radius:999px;padding:8px 13px;background:#eef4e9;color:#315a39;font-size:12px;font-weight:700;margin-top:10px}
+.redeemed-coupon-status.used{background:#f2f3ef;color:#69736b}
+.redeemed-coupon-note{font-size:14px;color:#69736c;line-height:1.6;margin:18px 0 0}
+.redeemed-coupon-section{margin:38px 0 0}
+.redeemed-coupon-section>h2{font:700 clamp(34px,5vw,48px)/1.1 'Playfair Display',Georgia,serif;color:#183c2a;margin:0 0 22px}
+.reward-history-empty{padding:26px;border:1px solid #e5e9df;border-radius:18px;background:#fff;color:#68736b}
+@media(max-width:650px){.redeemed-heading{align-items:flex-start}.redeemed-heading h2{font-size:34px}.redeemed-coupon{padding:19px}.redeemed-coupon-amount{font-size:24px}.redeemed-coupon-head{gap:10px}.redeemed-coupon-code{font-size:15px}}
+
 </style>
 </head>
 <body data-page="rewards">
@@ -53,8 +73,8 @@
 <div class="nav-actions"><a class="cart-link" href="cart.html">Bag <span id="cartCount">0</span></a></div>
 </div></header>
 <main class="rewards-page"><div class="container rewards-wrap">
-<span class="eyebrow">YOUR REWARDS</span><h1 style="font-size:clamp(40px,6vw,64px)">My Rewards.</h1>
-<p class="rewards-message">Track your coupon reward claims, approval and payment status.</p>
+<span class="eyebrow">YOUR REWARDS</span><h1 style="font-size:clamp(40px,6vw,64px)">My Wallet.</h1>
+<p class="rewards-message">View your redeemed coupons, available rewards and cash reward claim status.</p>
 <section id="rewardsAuth" class="rewards-panel rewards-auth">
 <h2>Sign in to view your rewards</h2>
 <p class="rewards-message">Enter the same email address linked to your coupon claims. We’ll email you a 6-digit verification code.</p>
@@ -64,7 +84,8 @@
 <section id="rewardsContent" hidden>
 <div class="rewards-toolbar"><p id="rewardsSignedIn" class="rewards-message"></p><button id="rewardsSignOut" type="button">Sign out</button></div>
 <div class="rewards-stats"><div class="rewards-stat"><span>Total claimed</span><strong id="rewardsClaimed">₹0</strong></div><div class="rewards-stat"><span>Payment completed</span><strong id="rewardsPaid">₹0</strong></div><div class="rewards-stat"><span>Awaiting payment</span><strong id="rewardsPending">₹0</strong></div></div>
-<div id="rewardsList" aria-live="polite"></div>
+<section class="redeemed-coupon-section" aria-labelledby="redeemedCouponsTitle"><div class="redeemed-heading"><h2 id="redeemedCouponsTitle">My Redeemed Coupons</h2><a class="btn btn-ghost" href="redeem-coupon.html">Redeem another coupon</a></div><p id="couponSummary" class="coupon-summary">Loading your redeemed coupons…</p><div id="redeemedCouponsList" class="redeemed-coupon-list" aria-live="polite"></div></section>
+<section class="redeemed-coupon-section" aria-labelledby="rewardHistoryTitle"><h2 id="rewardHistoryTitle">Reward Claim History</h2><div id="rewardsList" aria-live="polite"></div></section>
 </section>
 </div></main>
 <footer class="footer"><div class="container footer-grid">
@@ -73,5 +94,5 @@
 <div><h4>Account</h4><a href="my-orders.html">My Orders</a><a href="my-rewards.html">My Rewards</a><a href="cart.html">Shopping Bag</a></div>
 <div><h4>Connect</h4><a href="mailto:info@surajkiran.in">Email</a></div>
 </div><div class="container footer-bottom">© 2026 Suraj Kiran. All Rights Reserved.</div></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="app.js?v=38"></script><script src="customer-rewards.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="app.js?v=38"></script><script src="customer-rewards.js?v=2"></script>
 </body></html>
