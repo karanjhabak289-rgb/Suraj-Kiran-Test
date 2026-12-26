@@ -1282,3 +1282,8 @@ p {
     white-space:nowrap;
   }
 }
+
+
+/* Wallet label mirrors the live header: text on desktop, icon-only on phones. */
+.wallet-link .wallet-label{font:600 12px Montserrat,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:inherit}
+@media(max-width:900px){.wallet-link .wallet-label{display:none}}
