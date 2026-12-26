@@ -1242,3 +1242,22 @@ p {
 .sk-wallet-preview{margin:0!important;padding:12px 14px;border-radius:10px;background:#eef4eb;color:#31563b;font-size:13px;line-height:1.6}
 .sk-wallet-link{display:inline-block;margin-top:13px;color:#315a3c;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:560px){.sk-wallet-card{padding:18px}.sk-wallet-toggle{align-items:flex-start}.sk-wallet-toggle input[type=checkbox]{margin-top:2px!important}}
+
+
+/* Mobile account access: put Login / Hi Firstname inside the hamburger menu. */
+.mobile-customer-link{display:none}
+@media(max-width:900px){
+  .nav-actions .account-link{display:none!important}
+  .nav nav.open .mobile-customer-link{
+    display:block;
+    order:-1;
+    padding:12px 14px;
+    margin:0 0 4px;
+    border:1px solid #dfe6dc;
+    border-radius:10px;
+    background:#f4f6ef;
+    color:#21452f;
+    font:700 14px Montserrat,sans-serif;
+    letter-spacing:.02em;
+  }
+}
