@@ -1073,8 +1073,12 @@ function ensureCheckout(hasItems) {
             <button type="button" class="btn btn-ghost" id="skWalletVerifyOtp">Verify email</button>
           </div>
           <p id="skWalletAuthMessage" class="small muted" role="status" aria-live="polite"></p>
-          <label class="small" style="margin-top:10px">Redeemed coupon code<input id="skWalletCouponCode" type="text" maxlength="64" autocomplete="off" placeholder="Enter your coupon code"></label>
-          <button type="button" class="btn btn-primary" id="skWalletApply">Apply coupon</button>
+          <label class="small" style="margin-top:10px">Available wallet rewards
+            <select id="skWalletCouponSelect" style="display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #d8dfd2;background:#fff">
+              <option value="">Loading your available wallet rewards…</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-primary" id="skWalletApply" disabled>Use wallet balance</button>
           <p id="skWalletCouponMessage" class="small muted" role="status" aria-live="polite"></p>
         </div>
         <label id="checkoutAddressField">Delivery Address<textarea id="customerAddress" required rows="3" maxlength="500" autocomplete="street-address" placeholder="House, street, area, city and state"></textarea></label>
@@ -1143,13 +1147,35 @@ function ensureCheckout(hasItems) {
       if(session?.user)void fillSavedAccountDetails();
       else {const emailInput=checkout.querySelector("#customerEmail");if(emailInput)emailInput.readOnly=false;}
       void syncWalletVerificationState();
+      void loadAvailableWalletCoupons();
     });
     let walletCouponApplied = null;
     let walletDiscountAmount = 0;
     const walletAuthMessage = checkout.querySelector("#skWalletAuthMessage");
     const walletCouponMessage = checkout.querySelector("#skWalletCouponMessage");
     const walletOtpControls = checkout.querySelector("#skWalletOtpControls");
+    const walletCouponSelect = checkout.querySelector("#skWalletCouponSelect");
+    let availableWalletCoupons = [];
     const walletEmail = () => checkout.querySelector("#customerEmail").value.trim().toLowerCase();
+    async function loadAvailableWalletCoupons() {
+      if(!walletCouponSelect)return;
+      walletCouponSelect.innerHTML='<option value="">Loading your wallet…</option>';
+      const {data,error}=await db.auth.getSession();
+      const user=data?.session?.user;
+      if(error||!user){walletCouponSelect.innerHTML='<option value="">Sign in to view wallet rewards</option>';return;}
+      const {data:rows,error:couponError}=await db.from("coupon_redemptions")
+        .select("id,coupon_code,reward_amount,redeemed_at")
+        .eq("user_id",user.id).is("reward_claim_id",null).is("used_for_order_id",null)
+        .order("redeemed_at",{ascending:true});
+      if(couponError){walletCouponSelect.innerHTML='<option value="">Wallet rewards could not be loaded</option>';walletCouponMessage.textContent="Could not load wallet rewards: "+couponError.message;return;}
+      availableWalletCoupons=rows||[];
+      walletCouponSelect.innerHTML=availableWalletCoupons.length
+        ? '<option value="">Choose an available wallet reward</option>'+availableWalletCoupons.map((r,i)=>'<option value="'+String(r.id).replace(/[^a-f0-9-]/gi,"")+'">₹'+Number(r.reward_amount||0).toLocaleString("en-IN",{maximumFractionDigits:2})+' wallet reward · '+new Date(r.redeemed_at).toLocaleDateString("en-IN")+'</option>').join("")
+        : '<option value="">No unclaimed wallet rewards available</option>';
+      const applyButton=checkout.querySelector("#skWalletApply");
+      if(applyButton)applyButton.disabled=!availableWalletCoupons.length;
+      if(!availableWalletCoupons.length)walletCouponMessage.textContent="No available rewards. Redeemed coupons already submitted for cash claim or used on an order cannot be used here.";
+    }
     async function syncWalletVerificationState() {
       const {data,error}=await db.auth.getSession();
       const user=data?.session?.user;
@@ -1159,6 +1185,7 @@ function ensureCheckout(hasItems) {
       else if(walletOtpControls) walletAuthMessage.textContent="Verify the email linked to your Suraj Wallet to apply a redeemed coupon.";
     }
     void syncWalletVerificationState();
+    void loadAvailableWalletCoupons();
     const walletSessionMatchesEmail = async () => {
       const {data,error}=await db.auth.getSession();
       const user=data?.session?.user;
@@ -1184,22 +1211,22 @@ function ensureCheckout(hasItems) {
       void syncWalletVerificationState();
       void fillSavedAccountDetails();
     });
-    checkout.querySelector("#skWalletCouponCode").addEventListener("input", () => {
-      walletCouponApplied=null; walletDiscountAmount=0; window.SURAJ_WALLET_DISCOUNT=0;
-      walletCouponMessage.textContent="Coupon changed. Apply it again to verify.";
+    walletCouponSelect.addEventListener("change", () => {
+      walletCouponApplied=null;walletDiscountAmount=0;window.SURAJ_WALLET_DISCOUNT=0;
+      walletCouponMessage.textContent="Select Use wallet balance to apply this reward.";
       renderCart();
     });
     checkout.querySelector("#skWalletApply").addEventListener("click", async () => {
-      const code=checkout.querySelector("#skWalletCouponCode").value.trim().toUpperCase();
-      if(!code){walletCouponMessage.textContent="Enter a coupon code.";return;}
-      if(!(await walletSessionMatchesEmail())){walletCouponMessage.textContent="Verify the same email address linked to this coupon first.";return;}
-      const b=checkout.querySelector("#skWalletApply"); b.disabled=true;
-      walletCouponMessage.textContent="Checking your Suraj Wallet…";
-      const {data,error}=await db.rpc("validate_wallet_coupon",{p_code:code});
+      const selected=availableWalletCoupons.find(r=>r.id===walletCouponSelect.value);
+      if(!selected){walletCouponMessage.textContent="Choose an available wallet reward first.";return;}
+      if(!(await walletSessionMatchesEmail())){walletCouponMessage.textContent="Please sign in to the same account that holds this wallet reward.";return;}
+      const b=checkout.querySelector("#skWalletApply");b.disabled=true;
+      walletCouponMessage.textContent="Applying your wallet reward…";
+      const {data,error}=await db.rpc("validate_wallet_coupon",{p_code:selected.coupon_code});
       b.disabled=false;
-      if(error||!data?.valid){walletCouponApplied=null;walletDiscountAmount=0;window.SURAJ_WALLET_DISCOUNT=0;walletCouponMessage.textContent=error?.message||data?.message||"Coupon is not available.";renderCart();return;}
-      walletCouponApplied=code; walletDiscountAmount=Number(data.amount)||0; window.SURAJ_WALLET_DISCOUNT=walletDiscountAmount;
-      walletCouponMessage.textContent="Coupon approved. Discount: "+rupees(Math.min(walletDiscountAmount,cartSummary().total))+". COD charge remains ₹40.";
+      if(error||!data?.valid){walletCouponApplied=null;walletDiscountAmount=0;window.SURAJ_WALLET_DISCOUNT=0;walletCouponMessage.textContent=error?.message||data?.message||"This wallet reward is no longer available.";renderCart();await loadAvailableWalletCoupons();return;}
+      walletCouponApplied=selected.coupon_code;walletDiscountAmount=Number(data.amount)||0;window.SURAJ_WALLET_DISCOUNT=walletDiscountAmount;
+      walletCouponMessage.textContent="Wallet reward applied: "+rupees(Math.min(walletDiscountAmount,cartSummary().total))+". The remaining amount plus ₹40 COD is payable on delivery.";
       renderCart();
     });
 
