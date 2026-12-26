@@ -1112,7 +1112,20 @@ function ensureCheckout(hasItems) {
       const {data:profile,error:profileError}=await db.from("customer_profiles")
         .select("customer_name,phone,full_address,postal_code")
         .eq("id",user.id).maybeSingle();
-      if(profileError){console.warn("Saved account details could not be loaded.",profileError);return;}
+      if(profileError){
+        console.warn("Saved account details could not be loaded.",profileError);
+        const walletAuthMessage=checkout.querySelector("#skWalletAuthMessage");
+        const walletSend=checkout.querySelector("#skWalletSendOtp");
+        const walletOtpLabel=checkout.querySelector("#skWalletOtp")?.closest("label");
+        const walletVerify=checkout.querySelector("#skWalletVerifyOtp");
+        if(walletSend)walletSend.hidden=true;
+        if(walletOtpLabel)walletOtpLabel.hidden=true;
+        if(walletVerify)walletVerify.hidden=true;
+        if(walletAuthMessage)walletAuthMessage.textContent="✓ You are signed in. You can still apply a redeemed coupon using this account.";
+        const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
+        message.textContent="You are signed in. Please enter or confirm your delivery details.";
+        return;
+      }
       if(profile){
         checkout.querySelector("#customerName").value=profile.customer_name||"";
         checkout.querySelector("#customerMobile").value=profile.phone||"";
