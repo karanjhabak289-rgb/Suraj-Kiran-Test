@@ -14,7 +14,7 @@
  }
  byId("accountEmailForm").addEventListener("submit",async e=>{
   e.preventDefault();const email=clean(byId("accountEmail").value).toLowerCase(),btn=byId("accountSendOtp");btn.disabled=true;msg.textContent="Sending verification code…";
-  const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true}});
+  const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:"https://surajkiran.in/my-account.html"}});
   btn.disabled=false;if(error){msg.textContent="Could not send code: "+error.message;return;}
   byId("accountOtpArea").hidden=false;msg.textContent="A 6-digit code has been sent to your email. Check Inbox and Spam.";
  });
