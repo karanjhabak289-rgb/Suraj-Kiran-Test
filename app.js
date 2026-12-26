@@ -1487,7 +1487,7 @@ function setupNavigation() {
   if (mainNav && !mainNav.querySelector('[data-my-orders-link]')) {
     const ordersLink = document.createElement("a");
     ordersLink.href = "my-orders.html";
-    ordersLink.textContent = "Ask Suraj";
+    ordersLink.textContent = "My Orders";
     ordersLink.dataset.myOrdersLink = "true";
     mainNav.appendChild(ordersLink);
   }
