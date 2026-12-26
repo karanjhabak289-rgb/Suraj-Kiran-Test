@@ -1281,6 +1281,40 @@ function setupNavigation() {
     mainNav.appendChild(rewardsLink);
   }
 
+  // Show a compact Login / first-name greeting inside the mobile menu.
+  if (mainNav) {
+    let customerNavLink = mainNav.querySelector("[data-customer-nav-link]");
+    if (!customerNavLink) {
+      customerNavLink = document.createElement("a");
+      customerNavLink.dataset.customerNavLink = "true";
+      customerNavLink.href = "account.html";
+      customerNavLink.className = "mobile-customer-link";
+      mainNav.insertBefore(customerNavLink, mainNav.firstChild);
+    }
+    const setCustomerLabel = async (user) => {
+      if (!user) { customerNavLink.textContent = "Login"; return; }
+      let displayName = user.user_metadata?.full_name || user.user_metadata?.name || "";
+      try {
+        const cfg = window.SURAJ_SUPABASE_CONFIG;
+        if (cfg?.url && cfg?.publishableKey && window.supabase?.createClient) {
+          const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+          const { data } = await db.from("customer_profiles").select("customer_name").eq("id", user.id).maybeSingle();
+          if (data?.customer_name) displayName = data.customer_name;
+        }
+      } catch (error) { console.warn("Customer menu name could not be loaded.", error); }
+      const firstName = String(displayName || user.email?.split("@")[0] || "there").trim().split(/\\s+/)[0];
+      customerNavLink.textContent = "Hi " + firstName;
+    };
+    const cfg = window.SURAJ_SUPABASE_CONFIG;
+    if (cfg?.url && cfg?.publishableKey && window.supabase?.createClient) {
+      const db = window.SURAJ_DB || (window.SURAJ_DB = window.supabase.createClient(cfg.url, cfg.publishableKey));
+      db.auth.getSession().then(({ data }) => setCustomerLabel(data?.session?.user || null));
+      db.auth.onAuthStateChange((_event, session) => setCustomerLabel(session?.user || null));
+    } else {
+      customerNavLink.textContent = "Login";
+    }
+  }
+
   // Keep Account, Wallet and Bag visible in the same order on every page.
   const navActions = document.querySelector(".nav-actions");
   if (navActions) {
