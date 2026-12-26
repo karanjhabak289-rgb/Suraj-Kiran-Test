@@ -14,6 +14,7 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   let verifiedEmail = "";
+  let verifiedUserId = "";
   async function loadSavedProfile(userId) {
     const { data, error } = await db.from("coupon_profiles")
       .select("full_name,whatsapp_number,upi_id,user_type,firm_name")
@@ -33,6 +34,7 @@
   }
   async function showVerifiedForm(user) {
     verifiedEmail = user?.email || "";
+    verifiedUserId = user?.id || "";
     $("email").value = verifiedEmail;
     $("email").readOnly = true;
     $("emailStep").hidden = true;
@@ -42,7 +44,8 @@
     status("Email verified. Enter your coupon code. Your saved details have been loaded if available.");
   }
   async function refreshWallet() {
-    const { data, error } = await db.from("coupon_redemptions").select("reward_amount,wallet_spent_amount").is("reward_claim_id", null);
+    if (!verifiedUserId) { status("Please verify your email to view your wallet."); return; }
+    const { data, error } = await db.from("coupon_redemptions").select("reward_amount,wallet_spent_amount").eq("user_id", verifiedUserId).is("reward_claim_id", null);
     if (error) { status("Coupon redeemed, but wallet could not be refreshed: " + error.message); return; }
     const rows = data || [];
     const total = rows.reduce((sum, row) => sum + Math.max(0, Number(row.reward_amount || 0) - Number(row.wallet_spent_amount || 0)), 0);
