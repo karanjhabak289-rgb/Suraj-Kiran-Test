@@ -1121,13 +1121,32 @@ function ensureCheckout(hasItems) {
         const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
         message.textContent="Welcome back! Your saved delivery details have been filled in.";
       } else {
-        message.textContent="You are signed in. Add your delivery details and they can be saved to your account.";
+        const saveToggle=checkout.querySelector("#saveCustomerDetails");if(saveToggle)saveToggle.checked=true;
+        message.textContent="You are signed in. Add your delivery details once and they will be saved to your account after checkout.";
       }
+      const walletAuthMessage=checkout.querySelector("#skWalletAuthMessage");
+      const walletOtpLabel=checkout.querySelector("#skWalletOtp")?.closest("label");
+      const walletSend=checkout.querySelector("#skWalletSendOtp");
+      const walletVerify=checkout.querySelector("#skWalletVerifyOtp");
+      if(walletSend)walletSend.hidden=true;
+      if(walletOtpLabel)walletOtpLabel.hidden=true;
+      if(walletVerify)walletVerify.hidden=true;
+      if(walletAuthMessage)walletAuthMessage.textContent="✓ You are signed in. Your Suraj Wallet can be used with this account.";
     }
     void fillSavedAccountDetails();
     db.auth.onAuthStateChange((_event,session)=>{
       if(session?.user)void fillSavedAccountDetails();
-      else {const emailInput=checkout.querySelector("#customerEmail");if(emailInput)emailInput.readOnly=false;}
+      else {
+        const emailInput=checkout.querySelector("#customerEmail");if(emailInput)emailInput.readOnly=false;
+        const walletSend=checkout.querySelector("#skWalletSendOtp");
+        const walletOtpLabel=checkout.querySelector("#skWalletOtp")?.closest("label");
+        const walletVerify=checkout.querySelector("#skWalletVerifyOtp");
+        if(walletSend)walletSend.hidden=false;
+        if(walletOtpLabel)walletOtpLabel.hidden=false;
+        if(walletVerify)walletVerify.hidden=false;
+        const walletAuthMessage=checkout.querySelector("#skWalletAuthMessage");
+        if(walletAuthMessage)walletAuthMessage.textContent="Sign in with the email linked to your redeemed coupon to apply it here.";
+      }
     });
     let walletCouponApplied = null;
     let walletDiscountAmount = 0;
