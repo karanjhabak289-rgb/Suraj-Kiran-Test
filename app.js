@@ -1065,6 +1065,12 @@ function ensureCheckout(hasItems) {
   function updateWalletPreview(){
     const summary=cartSummary();
     const applied=isSignedIn&&walletToggle?.checked?Math.min(walletBalance,summary.total):0;
+    const walletRow=document.getElementById("walletDiscountRow");
+    const walletAmount=document.getElementById("walletDiscountAmount");
+    const totalElement=document.getElementById("cartTotal");
+    if(walletRow) walletRow.hidden=applied<=0;
+    if(walletAmount) walletAmount.textContent="- "+rupees(applied);
+    if(totalElement) totalElement.textContent=rupees(summary.total-applied+(summary.lines.length?COD_CHARGE:0));
     if(walletPreview) walletPreview.textContent="Wallet discount: "+rupees(applied)+" · COD charge: "+rupees(summary.lines.length?COD_CHARGE:0)+" · Pay on delivery: "+rupees(summary.total-applied+(summary.lines.length?COD_CHARGE:0));
   }
   async function loadWallet(db,userId){
@@ -1141,10 +1147,10 @@ function ensureCheckout(hasItems) {
         placedTotal=Number(savedOrder.total_amount||placedTotal);
       }
     }catch(orderReadError){console.warn("Saved order total could not be refreshed.",orderReadError);}
-    const placedSubtotal=summary.originalTotal,placedDiscount=summary.discountTotal,placedNetSubtotal=placedTotal-placedCodCharge;
+    const placedSubtotal=summary.originalTotal,placedDiscount=summary.discountTotal;
     localStorage.removeItem(CART_KEY);updateCount();renderCart();checkout.style.display="";
-    const sub=document.getElementById("cartSubtotal"),cod=document.getElementById("codCharge"),total=document.getElementById("cartTotal"),discount=document.getElementById("festivalDiscountAmount"),discountRow=document.getElementById("festivalDiscountRow"),net=document.getElementById("discountedCartSubtotal");
-    if(sub)sub.textContent=rupees(placedSubtotal);if(discount)discount.textContent="- "+rupees(placedDiscount);if(discountRow)discountRow.hidden=placedDiscount<=0;if(net)net.textContent=rupees(placedNetSubtotal);if(cod)cod.textContent=rupees(placedCodCharge);if(total)total.textContent=rupees(placedTotal);
+    const sub=document.getElementById("cartSubtotal"),cod=document.getElementById("codCharge"),total=document.getElementById("cartTotal"),discount=document.getElementById("festivalDiscountAmount"),discountRow=document.getElementById("festivalDiscountRow"),net=document.getElementById("discountedCartSubtotal"),walletRow=document.getElementById("walletDiscountRow"),walletAmount=document.getElementById("walletDiscountAmount");
+    if(sub)sub.textContent=rupees(placedSubtotal);if(discount)discount.textContent="- "+rupees(placedDiscount);if(discountRow)discountRow.hidden=placedDiscount<=0;if(net)net.textContent=rupees(summary.total);if(walletRow)walletRow.hidden=placedWalletDiscount<=0;if(walletAmount)walletAmount.textContent="- "+rupees(placedWalletDiscount);if(cod)cod.textContent=rupees(placedCodCharge);if(total)total.textContent=rupees(placedTotal);
     const itemsBox=document.getElementById("cartItems"),summaryBox=document.querySelector(".summary");if(itemsBox)itemsBox.hidden=true;if(summaryBox)summaryBox.hidden=false;
     customerBox.hidden=true;button.hidden=true;success.hidden=false;
     const orderId=result.data;
