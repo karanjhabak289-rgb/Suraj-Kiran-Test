@@ -1178,8 +1178,10 @@ function ensureCheckout(hasItems) {
       const user=data?.session?.user;
       const alreadyVerified=!error && !!user?.email_confirmed_at && user.email?.toLowerCase()===walletEmail();
       if(walletOtpControls) walletOtpControls.hidden=alreadyVerified;
-      if(alreadyVerified) walletAuthMessage.textContent="Your account is already signed in and verified. No second OTP is needed.";
-      else if(walletOtpControls) walletAuthMessage.textContent="Verify the email linked to your Suraj Wallet to apply a redeemed coupon.";
+      if(walletAuthMessage){
+        walletAuthMessage.textContent=alreadyVerified?"":"Verify your email to use wallet rewards.";
+        walletAuthMessage.hidden=alreadyVerified;
+      }
     }
     void syncWalletVerificationState();
     void loadAvailableWalletCoupons();
