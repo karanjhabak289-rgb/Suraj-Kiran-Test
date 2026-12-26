@@ -3,7 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const allowedOrigins = new Set([
   "https://karanjhabak289-rgb.github.io",
   "https://surajkiran.in",
-  "https://www.surajkiran.in"
+  "https://www.surajkiran.in",
+  "https://suraj-kiran-account-test-mwbi9376o-karanjhabak289-8410.vercel.app"
 ]);
 const headers = (origin: string) => ({
   "Access-Control-Allow-Origin": allowedOrigins.has(origin) ? origin : "null",
