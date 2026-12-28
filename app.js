@@ -125,7 +125,17 @@ window.SURAJ_PRODUCTS = PRODUCTS;
 // Product-specific search snippets. Avoid unverified health, origin, certification,
 // or performance claims in search metadata.
 const PRODUCT_SEO_COPY = {
-  "premium-chai": { title: "Premium CTC Chai Online | Suraj Kiran Tea", description: "Shop Suraj Kiran Premium Chai, a full-bodied CTC tea for traditional Indian milk chai. Explore convenient 250g, 500g and 1kg pack sizes." },
+  "premium-chai": {
+    title: "Premium CTC Chai Online | Suraj Kiran Tea",
+    h1: "Premium CTC Chai",
+    description: "Shop Suraj Kiran Premium Chai, a full-bodied CTC tea for traditional Indian milk chai. Explore convenient 250g, 500g and 1kg pack sizes.",
+    faq: [
+      { question: "What is CTC tea?", answer: "CTC stands for Crush, Tear and Curl. It is a tea-processing method that turns tea leaves into small particles that brew readily." },
+      { question: "Is Premium Chai suitable for milk chai?", answer: "Yes. Suraj Kiran Premium Chai is described as a full-bodied CTC tea made for the familiar taste of traditional Indian milk chai." },
+      { question: "Which pack sizes are available?", answer: "Premium Chai is available in 250g, 500g and 1kg pack options. Select a pack size on this page to view its current price." },
+      { question: "How can I check delivery charges and availability?", answer: "Choose your pack size and check the current product availability on this page. Any applicable delivery charges are shown or confirmed before the order is finalised." }
+    ]
+  },
   "dhaba-chai": { title: "Dhaba Style CTC Chai | Suraj Kiran Tea", description: "Enjoy Suraj Kiran Dhaba Chai, a robust CTC tea inspired by classic Indian roadside chai and made for a comforting milk-tea experience." },
   "green-tea": { title: "Green Tea Online | Suraj Kiran Tea", description: "Explore Suraj Kiran Green Tea, a light and refreshing water-based infusion. A simple alternative when you want a cup without milk." },
   "butterfly-pea": { title: "Butterfly Pea Flower Tea | Suraj Kiran Tea", description: "Discover Suraj Kiran Butterfly Pea Flower Tea, a naturally blue floral infusion that can turn purple when lemon is added. Enjoy hot or cold." },
@@ -428,7 +438,7 @@ function galleryHtml(product, detail = false, grams = defaultGrams(product)) {
         ${images.map((image, index) => `
           <img
             ${detail && index === 0 ? 'src="' + escapeHtml(image) + '"' : index === 0 ? 'data-src="' + escapeHtml(image) + '"' : 'data-gallery-src="' + escapeHtml(image) + '"'}
-            alt="${escapeHtml(product.name)} image ${index + 1}"
+            alt="${escapeHtml(product.id === "premium-chai" ? (index === 0 ? "Suraj Kiran Premium Chai pack" : "Suraj Kiran Premium Chai pack details") : product.name + " image " + (index + 1))}"
             loading="${detail && index === 0 ? "eager" : "lazy"}"
             decoding="async"
             fetchpriority="${detail && index === 0 ? "high" : "low"}"
@@ -786,7 +796,7 @@ function renderProductDetails() {
       </span>
 
       <h1 class="detail-title">
-        ${escapeHtml(product.name)}
+        ${escapeHtml(seoCopy.h1 || product.name)}
       </h1>
 
       <p class="detail-short-description">
@@ -844,6 +854,16 @@ function renderProductDetails() {
           `).join("")}
         </ul>
       </div>
+
+      ${Array.isArray(seoCopy.faq) && seoCopy.faq.length ? `
+        <section class="detail-description" aria-labelledby="premium-chai-faq-title">
+          <h2 id="premium-chai-faq-title">Premium Chai FAQs</h2>
+          ${seoCopy.faq.map(item => `
+            <h3>${escapeHtml(item.question)}</h3>
+            <p>${escapeHtml(item.answer)}</p>
+          `).join("")}
+        </section>
+      ` : ""}
     </div>
   `;
 
